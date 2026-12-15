@@ -6,7 +6,8 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 ## Thư mục
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
 - `scripts/board.gd` – luật chơi thuần (không vẽ) + hàm `solve`, dùng chung cho game, solver, test.
-- `scripts/main.gd` – cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chuyển động, chữ và nút 2D đè lên.
+- `scripts/main.gd` – menu chọn màn, cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chuyển động, HUD và bảng thắng/thua.
+- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `sfx.gd` (âm thanh tạo bằng code), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
 - `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
@@ -30,6 +31,8 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 ## Quyết định
 - Độ khó đo bằng tỉ lệ thắng của người chơi "tham lam" (solver). Màn 5 ~25%, các màn trước ≥90%.
 - Bàn có đường vòng quanh; xe ra mép bàn rồi chạy theo đường vòng, rẽ vào bãi giữ xe phía dưới (không bay thẳng).
-- Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh hay model ngoài. Chữ và nút 2D giữ phong cách Giấy & Mực.
+- Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh, model, font hay âm thanh ngoài.
+- Giao diện kiểu game casual tươi sáng, KHÔNG dùng phong cách Giấy & Mực. Tên game trong màn hình: "GỠ KẸT XE".
+- Sao mỗi màn tính theo số chỗ bãi trống ít nhất trong màn (≥3 trống: 3 sao, 2: 2 sao, còn lại 1). Mọi màn đều chọn được từ menu, không khoá.
 - Chữ màu -> xe: R cứu hỏa, B CSGT, Y cứu thương, P xe tay ga, O xe côn tay, G xe số. Màu khác dùng xe số sơn màu đó. Không ghi tên hãng xe trong game.
 - Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io.

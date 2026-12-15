@@ -7,6 +7,9 @@ var failures := 0
 
 
 func _init() -> void:
+	var progress := load("res://scripts/ui/progress.gd")
+	progress.path = "user://progress_test.cfg"
+	DirAccess.remove_absolute(progress.path)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	_run.call_deferred()
@@ -14,6 +17,8 @@ func _init() -> void:
 
 func _run() -> void:
 	await process_frame
+	_expect(main.menu != null, "mở game thấy menu")
+	main.load_level(1)
 
 	# 1. Chơi hết các màn theo lời giải của solver
 	var number := 1

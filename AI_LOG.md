@@ -14,3 +14,4 @@ Mẫu theo đề bài. Mỗi dòng là một việc có dùng AI. Cột cuối d
 | Ráp cảnh 3D vào game | Claude Code | Dựng bàn đường nhựa, bồn cây, bãi giữ xe, camera nghiêng; xe quay đầu chạy vào bãi | Hình khó nhìn, cạnh sắc; xe bay thẳng vào bãi như bị bốc lên, phải yêu cầu làm lại |
 | Trau chuốt đồ họa, đường chạy xe | Claude Code | Bo tròn cạnh khối, khử răng cưa, bóng mềm, thêm đường vòng quanh bàn; xe chạy theo đường và ôm cua vào bãi | _(điền sau khi chơi thử)_ |
 | Đối chiếu đề bài | Claude Code | Lập bảng yêu cầu của đề và việc đã/chưa làm | AI không cập nhật nhật ký này sau mỗi việc, phải nhắc |
+| Giao diện kiểu game | Claude Code | Làm menu chọn màn có sao, HUD (số xe còn lại, cảnh báo bãi sắp đầy), bảng thắng/thua, pháo giấy, âm thanh tạo bằng code | Bỏ phong cách Giấy & Mực, chọn hướng game casual tươi sáng; _(điền thêm sau khi chơi thử)_ |

@@ -1,21 +1,15 @@
 extends Control
-## Giao diện: bàn chơi 3D (xe Việt Nam), bãi giữ xe, animation; chữ và nút vẽ 2D đè lên trên.
+## Giao diện: menu chọn màn, bàn chơi 3D (xe Việt Nam), bãi giữ xe, animation, HUD và bảng thắng/thua 2D.
 ## Luật chơi nằm trong board.gd, file này chỉ hỏi Board rồi vẽ theo.
 
 const COLUMN_W := 720.0  # chữ và nút luôn nằm trong cột rộng 720, canh giữa màn hình
-const UI_TOP := 170.0     # phần trên cột dành cho tiêu đề, cảnh 3D nằm bên dưới
+const UI_TOP := 200.0     # phần trên cột dành cho HUD, cảnh 3D nằm bên dưới
 const UI_BOTTOM := 50.0
 
-# Màu giao diện (phong cách Giấy & Mực)
-const GIAY := Color("#EFE6D2")
-const GIAY_DAM := Color("#E6DAC0")
-const GIAY_SANG := Color("#F7F1E4")
-const MUC := Color("#2A2118")
-const MUC_NHAT := Color("#5C4D3C")
-const VACH := Color("#D3C4A6")
-const VIEN := Color("#8A7A62")
-const SON := Color("#B3360B")
-const SON_DAM := Color("#8F2A08")
+const UI := preload("res://scripts/ui/ui_kit.gd")
+const SFX := preload("res://scripts/ui/sfx.gd")
+const Progress := preload("res://scripts/ui/progress.gd")
+const GAME_TITLE := "GỠ KẸT XE"
 
 # Màu cảnh 3D
 const NHUA_DUONG := Color("#56514B")   # đường vòng quanh bàn
@@ -28,6 +22,11 @@ const LA_CAY := Color("#4E7A3E")
 const LA_CAY_SANG := Color("#6A9450")
 const NEN_BAI := Color("#7A736A")
 const VACH_BAI := Color("#EDE5D2")
+const CO := Color("#5FB43C")            # bãi cỏ quanh bàn
+const CANH_BAO := Color("#E8453C")      # bãi sắp đầy
+# Màu chính từng loại xe, dùng cho hạt bung khi ghép xong
+const CAR_COLORS := {"R": Color("#E0352B"), "B": Color("#2F6FD6"), "Y": Color("#F4F1EA"),
+		"P": Color("#9B5FB0"), "O": Color("#F08A2C"), "G": Color("#5B9A3C")}
 
 # Chữ cái trong file JSON -> loại xe
 const VEHICLES := {
@@ -59,9 +58,19 @@ var car_nodes := {}  # Vector2i -> Node3D, xe còn trên bàn
 var holder_nodes: Array[Node3D] = []  # xe trong bãi, cùng thứ tự với board.holder
 
 var column: Control
-var title_label: Label
-var step_label: Label
+var hud: Control
+var level_label: Label
+var name_label: Label
+var cars_bar: ProgressBar
+var cars_label: Label
 var overlay: Control
+var menu: Control
+var sfx: Node
+var total_cars := 0
+var max_fill := 0  # số chỗ bãi bị chiếm nhiều nhất trong màn, dùng tính sao
+var holder_mat: StandardMaterial3D
+var warn_label: Label3D
+var warn_tween: Tween
 
 var world: Node3D
 var camera: Camera3D
@@ -71,21 +80,29 @@ var bounds_points: Array[Vector3] = []  # các điểm cần lọt khung camera
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sfx = SFX.new()
+	sfx.muted = Progress.muted()
+	add_child(sfx)
+	_build_world()
 	column = Control.new()
 	column.size = Vector2(COLUMN_W, 1280)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
-	_build_world()
-	_build_static_ui()
+	_build_hud()
 	get_viewport().size_changed.connect(_on_resize)
 	_center_column()
-	load_level(1)
+	show_menu()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
-		load_level(level_number)
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_R and menu == null:
+			load_level(level_number)
+		elif event.keycode == KEY_ESCAPE and menu == null:
+			show_menu()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if menu != null:
+			return
 		var p: Variant = _pick_car(event.position)
 		if p != null:
 			_on_car_input(event, p)
@@ -106,19 +123,23 @@ func _center_column() -> void:
 
 func load_level(number: int) -> void:
 	_hide_overlay()
+	_hide_menu()
 	busy = false
 	var data: Variant = Board.load_level_data(number)
 	if data == null:
-		_show_overlay("Không tìm thấy màn %d" % number, "Thiếu file %s." % Board.level_path(number), "Về màn 1", func(): load_level(1))
+		_show_message("Không tìm thấy màn %d" % number, "Thiếu file %s." % Board.level_path(number))
 		return
 	var error := Board.validate(data)
 	if error != "":
-		_show_overlay("Màn %d bị lỗi dữ liệu" % number, error, "Về màn 1", func(): load_level(1))
+		_show_message("Màn %d bị lỗi dữ liệu" % number, error)
 		return
 	level_number = number
 	level_name = data.get("name", "")
 	board = Board.from_dict(data)
+	total_cars = board.cars().size()
+	max_fill = 0
 	_build_level()
+	_update_hud()
 
 
 # ---------- Dựng cảnh ----------
@@ -129,7 +150,7 @@ func _build_world() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = GIAY
+	env.background_color = CO
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#FFF3E0")
 	env.ambient_light_energy = 0.5
@@ -147,6 +168,15 @@ func _build_world() -> void:
 	sun.directional_shadow_max_distance = 40.0
 	world.add_child(sun)
 
+	# Bãi cỏ rộng làm nền cho cả cảnh
+	var grass := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(80, 80)
+	grass.mesh = plane
+	grass.material_override = K.mat(CO, false, 0.95)
+	grass.position.y = -0.14
+	world.add_child(grass)
+
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.rotation_degrees = Vector3(CAM_PITCH, 0, 0)
@@ -154,28 +184,74 @@ func _build_world() -> void:
 	world.add_child(camera)
 
 
-func _build_static_ui() -> void:
-	# Lề đỏ dọc kiểu sổ tay
-	var margin := ColorRect.new()
-	margin.color = Color(SON, 0.55)
-	margin.position = Vector2(28, 0)
-	margin.size = Vector2(2, 1280)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(margin)
+## HUD trên cùng: nút về menu, bảng tên màn, nút chơi lại, thanh số xe còn lại.
+func _build_hud() -> void:
+	hud = Control.new()
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.size = Vector2(COLUMN_W, UI_TOP)
+	column.add_child(hud)
 
-	step_label = _label("", 22, MUC_NHAT)
-	step_label.position = Vector2(60, 56)
-	column.add_child(step_label)
+	var home := UI.button("", "xanh", 34, "home")
+	home.position = Vector2(28, 34)
+	home.size = Vector2(104, 104)
+	home.pressed.connect(func(): sfx.play("click"); show_menu())
+	hud.add_child(home)
 
-	title_label = _label("", 44, MUC)
-	title_label.position = Vector2(60, 86)
-	column.add_child(title_label)
+	var restart := UI.button("", "vang", 34, "restart")
+	restart.position = Vector2(COLUMN_W - 28 - 104, 34)
+	restart.size = Vector2(104, 104)
+	restart.pressed.connect(func(): sfx.play("click"); load_level(level_number))
+	hud.add_child(restart)
 
-	var restart := _button("Chơi lại", false)
-	restart.position = Vector2(COLUMN_W - 60 - 170, 74)
-	restart.size = Vector2(170, 56)
-	restart.pressed.connect(func(): load_level(level_number))
-	column.add_child(restart)
+	# Bảng tên màn ở giữa
+	var plate := PanelContainer.new()
+	plate.add_theme_stylebox_override("panel", UI.style(UI.THE, 28, 8, UI.VIEN_THE, 10))
+	plate.position = Vector2(156, 30)
+	plate.size = Vector2(COLUMN_W - 312, 104)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(plate)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", -4)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	plate.add_child(box)
+	level_label = UI.label("", 40, UI.CHU)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(level_label)
+	name_label = UI.label("", 24, UI.CHU_PHU)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(name_label)
+
+	# Thanh tiến độ: số xe đã dọn
+	var car_icon := UI.icon("car", Color.WHITE, Color(UI.VIEN_CHU, 0.6))
+	car_icon.position = Vector2(110, 140)
+	car_icon.size = Vector2(64, 56)
+	hud.add_child(car_icon)
+	cars_bar = ProgressBar.new()
+	cars_bar.show_percentage = false
+	cars_bar.position = Vector2(180, 152)
+	cars_bar.size = Vector2(COLUMN_W - 360, 34)
+	cars_bar.add_theme_stylebox_override("background", UI.style(Color(UI.VIEN_CHU, 0.45), 17))
+	var fill := UI.style(UI.VANG, 17, 0)
+	fill.border_width_top = 0
+	cars_bar.add_theme_stylebox_override("fill", fill)
+	cars_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(cars_bar)
+	cars_label = UI.label("", 24, Color.WHITE, 8)
+	cars_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cars_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cars_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cars_bar.add_child(cars_label)
+
+
+func _update_hud() -> void:
+	if board == null:
+		return
+	level_label.text = "MÀN %d" % level_number
+	name_label.text = level_name
+	var left := board.cars().size()
+	cars_bar.max_value = maxi(total_cars, 1)
+	create_tween().tween_property(cars_bar, "value", float(total_cars - left), 0.25).set_trans(Tween.TRANS_QUAD)
+	cars_label.text = "Còn %d xe" % left if left > 0 else "Dọn xong bàn"
 
 
 func _build_level() -> void:
@@ -185,9 +261,6 @@ func _build_level() -> void:
 	holder_nodes.clear()
 	level_root = Node3D.new()
 	world.add_child(level_root)
-
-	step_label.text = "MÀN %d" % level_number
-	title_label.text = level_name
 
 	var w := float(board.width)
 	var h := float(board.height)
@@ -232,18 +305,36 @@ func _build_level() -> void:
 		_block(level_root, Vector3(holder_w + 0.24, 0.12, ROAD + 0.24), Vector3(0, -0.07, lz), VIA_HE, 0.1)
 		_block(level_root, Vector3(holder_w, 0.04, ROAD), Vector3(0, -0.02, lz), NHUA_DUONG, 0.012)
 	_block(level_root, Vector3(holder_w + 0.24, 0.12, 1.44), Vector3(0, -0.07, hz + 0.05), VIA_HE, 0.1)
-	_block(level_root, Vector3(holder_w, 0.04, 1.2), Vector3(0, -0.02, hz), NEN_BAI, 0.02)
+	var pad := _block(level_root, Vector3(holder_w, 0.04, 1.2), Vector3(0, -0.02, hz), NEN_BAI, 0.02)
+	holder_mat = _mat(NEN_BAI).duplicate()  # riêng để đổi màu khi bãi sắp đầy
+	pad.material_override = holder_mat
 	for i in n + 1:
 		_block(level_root, Vector3(0.035, 0.004, 1.0), Vector3((i - n / 2.0) * SLOT_W, 0.002, hz + 0.05), VACH_BAI)
 	var sign_label := Label3D.new()
 	sign_label.text = "BÃI GIỮ XE · %d CHỖ" % n
 	sign_label.font_size = 64
-	sign_label.pixel_size = 0.004
-	sign_label.modulate = MUC_NHAT
-	sign_label.outline_size = 0
-	sign_label.position = Vector3(0, 0.01, hz + 1.05)
+	sign_label.pixel_size = 0.0055
+	sign_label.modulate = Color.WHITE
+	sign_label.outline_size = 12
+	sign_label.outline_modulate = Color("#3E6B2C")
+	sign_label.font = UI.font()
+	sign_label.position = Vector3(0, 0.01, hz + 1.0)
 	sign_label.rotation_degrees = Vector3(-90, 0, 0)  # nằm phẳng trên mặt đất, đọc được từ camera
 	level_root.add_child(sign_label)
+
+	warn_label = Label3D.new()
+	warn_label.text = "BÃI SẮP ĐẦY!"
+	warn_label.font = UI.font()
+	warn_label.font_size = 96
+	warn_label.pixel_size = 0.004
+	warn_label.modulate = Color.WHITE
+	warn_label.outline_size = 20
+	warn_label.outline_modulate = CANH_BAO
+	warn_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	warn_label.no_depth_test = true
+	warn_label.position = Vector3(0, 0.9, hz)
+	warn_label.visible = false
+	level_root.add_child(warn_label)
 
 	# Khung camera: góc bàn, góc bãi, kể cả chiều cao xe
 	bounds_points.clear()
@@ -333,9 +424,19 @@ func _on_car_input(event: InputEvent, p: Vector2i) -> void:
 
 func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Node3D) -> void:
 	busy = true
+	var color_key := board.get_cell(p)
 	var result := board.tap(p)
 	car_nodes.erase(p)
 	holder_nodes.insert(result.insert_at, car)
+	max_fill = maxi(max_fill, board.holder.size() + result.cleared.size() - (1 if result.cleared.size() > 0 else 0))
+	sfx.play("tap")
+	sfx.play("drive", randf_range(0.92, 1.08))
+	_update_hud()
+	# Nhún nhẹ như rồ ga trước khi chạy
+	var base_scale := car.scale
+	var squash := create_tween()
+	squash.tween_property(car, "scale", base_scale * Vector3(1.08, 0.86, 1.08), 0.06)
+	squash.tween_property(car, "scale", base_scale, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	# Các xe trong bãi dịch sang nhường chỗ
 	_layout_holder(car)
@@ -353,12 +454,16 @@ func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Node3D) -> void:
 			clampf(total / DRIVE_SPEED, 0.35, 1.0)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await t.finished
 	car.position = slot
+	sfx.play("park")
 
 	if not result.cleared.is_empty():
 		var gone: Array[Node3D] = []
 		for i in result.cleared:
 			gone.append(holder_nodes[i])
 			holder_nodes.remove_at(i)
+		sfx.play("match")
+		for n in gone:
+			_burst(n.position, CAR_COLORS.get(color_key, SPARE_COLORS.get(color_key, Color.WHITE)))
 		var pop := create_tween().set_parallel()
 		for n in gone:
 			pop.tween_property(n, "position:y", 0.5, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -369,6 +474,7 @@ func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Node3D) -> void:
 		_layout_holder()
 		await get_tree().create_timer(0.12).timeout
 
+	_update_warning()
 	busy = false
 	_check_end()
 
@@ -487,62 +593,389 @@ func _layout_holder(skip: Node3D = null) -> void:
 
 
 func _shake(car: Node3D) -> void:
+	sfx.play("blocked")
+	# Ô đỏ nháy dưới xe bị kẹt
+	var flash := MeshInstance3D.new()
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(0.92, 0.92)
+	flash.mesh = quad
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(CANH_BAO, 0.7)
+	flash.material_override = m
+	flash.position = Vector3(car.position.x, 0.012, car.position.z)
+	level_root.add_child(flash)
+	var ft := create_tween()
+	ft.tween_property(m, "albedo_color:a", 0.0, 0.45)
+	ft.tween_callback(flash.queue_free)
+
 	var x := car.position.x
 	var t := create_tween()
 	for offset in [-0.08, 0.08, -0.05, 0.0]:
 		t.tween_property(car, "position:x", x + offset, 0.04)
 
 
+## Bãi chỉ còn 1 chỗ trống: chữ cảnh báo nhấp nháy, nền bãi ửng đỏ.
+func _update_warning() -> void:
+	var danger := board.holder.size() >= board.holder_size - 1 and not board.is_lost() and not board.is_won()
+	if danger == warn_label.visible:
+		return
+	warn_label.visible = danger
+	if warn_tween:
+		warn_tween.kill()
+	if danger:
+		sfx.play("warn")
+		warn_tween = create_tween().set_loops()
+		warn_tween.tween_property(holder_mat, "albedo_color", NEN_BAI.lerp(CANH_BAO, 0.55), 0.35)
+		warn_tween.parallel().tween_property(warn_label, "scale", Vector3.ONE * 1.12, 0.35)
+		warn_tween.tween_property(holder_mat, "albedo_color", NEN_BAI, 0.35)
+		warn_tween.parallel().tween_property(warn_label, "scale", Vector3.ONE, 0.35)
+	else:
+		holder_mat.albedo_color = NEN_BAI
+
+
+## Hạt màu bung lên khi 3 xe ghép xong.
+func _burst(pos: Vector3, color: Color) -> void:
+	var fx := CPUParticles3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.07, 0.07, 0.07)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = m
+	fx.mesh = mesh
+	fx.amount = 22
+	fx.one_shot = true
+	fx.explosiveness = 0.95
+	fx.lifetime = 0.8
+	fx.direction = Vector3.UP
+	fx.spread = 70
+	fx.initial_velocity_min = 2.0
+	fx.initial_velocity_max = 3.6
+	fx.gravity = Vector3(0, -9, 0)
+	fx.angular_velocity_min = -400
+	fx.angular_velocity_max = 400
+	fx.scale_amount_min = 0.6
+	fx.scale_amount_max = 1.3
+	var g := Gradient.new()
+	g.set_color(0, color)
+	g.set_color(1, Color.WHITE if color.v < 0.9 else Color("#FFD34D"))
+	fx.color_initial_ramp = g
+	fx.position = pos + Vector3(0, 0.3, 0)
+	level_root.add_child(fx)
+	fx.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(fx.queue_free)
+
+
 func _check_end() -> void:
 	if board.is_won():
-		if Board.load_level_data(level_number + 1) != null:
-			_show_overlay("Qua màn %d" % level_number, "Bàn đã trống.", "Màn tiếp", func(): load_level(level_number + 1))
-		else:
-			_show_overlay("Xong hết các màn", "Đã qua %d màn." % level_number, "Chơi lại từ đầu", func(): load_level(1))
+		var stars := _stars()
+		Progress.set_stars(level_number, stars)
+		var has_next := Board.load_level_data(level_number + 1) != null
+		var title := "HOÀN THÀNH!" if has_next else "XONG CẢ %d MÀN!" % level_number
+		var note := "Bãi đầy nhất: %d/%d chỗ" % [max_fill, board.holder_size]
+		_show_result(true, title, note, stars, has_next)
 	elif board.is_lost():
 		var reason := "Bãi giữ xe đã đầy." if board.holder.size() >= board.holder_size else "Không còn xe nào chạy ra được."
-		_show_overlay("Thua rồi", reason, "Chơi lại", func(): load_level(level_number))
+		_show_result(false, "HẾT CHỖ ĐỖ!" if board.holder.size() >= board.holder_size else "KẸT CỨNG!", reason, 0, false)
 
 
-# ---------- Bảng thông báo thắng/thua ----------
+## Sao: bãi càng ít khi bị lấp kín càng nhiều sao. 3 sao khi luôn chừa ≥ 3 chỗ trống.
+func _stars() -> int:
+	var free := board.holder_size - max_fill
+	if free >= 3:
+		return 3
+	return 2 if free >= 2 else 1
 
-func _show_overlay(title: String, message: String, action: String, on_press: Callable) -> void:
+
+# ---------- Bảng thắng/thua ----------
+
+func _show_result(won: bool, title: String, message: String, stars: int, has_next: bool) -> void:
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	if won:
+		sfx.play("win")
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 8)
+		row.custom_minimum_size.y = 150
+		body.add_child(row)
+		var star_nodes: Array[Control] = []
+		for i in 3:
+			var st := UI.icon("star", Color("#DCE3EC"))
+			st.custom_minimum_size = Vector2(130, 130) if i == 1 else Vector2(108, 108)
+			st.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if i == 1 else Control.SIZE_SHRINK_END
+			row.add_child(st)
+			star_nodes.append(st)
+		_animate_stars(star_nodes, stars)
+	else:
+		sfx.play("lose")
+		var sad := UI.icon("car", UI.XAM_DAM)
+		sad.custom_minimum_size = Vector2(0, 120)
+		body.add_child(sad)
+	var msg := UI.label(message, 28, UI.CHU_PHU)
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(msg)
+
+	var main_btn: Button
+	if won and has_next:
+		main_btn = UI.button("MÀN TIẾP", "xanh_la", 40)
+		main_btn.pressed.connect(func(): sfx.play("click"); load_level(level_number + 1))
+	elif won:
+		main_btn = UI.button("VỀ MENU", "xanh_la", 40)
+		main_btn.pressed.connect(func(): sfx.play("click"); show_menu())
+	else:
+		main_btn = UI.button("CHƠI LẠI", "vang", 40)
+		main_btn.pressed.connect(func(): sfx.play("click"); load_level(level_number))
+	main_btn.custom_minimum_size = Vector2(0, 112)
+	body.add_child(main_btn)
+
+	var small := HBoxContainer.new()
+	small.alignment = BoxContainer.ALIGNMENT_CENTER
+	small.add_theme_constant_override("separation", 24)
+	body.add_child(small)
+	var home := UI.button("", "xanh", 34, "home")
+	home.custom_minimum_size = Vector2(104, 100)
+	home.pressed.connect(func(): sfx.play("click"); show_menu())
+	small.add_child(home)
+	if won:
+		var again := UI.button("", "vang", 34, "restart")
+		again.custom_minimum_size = Vector2(104, 100)
+		again.pressed.connect(func(): sfx.play("click"); load_level(level_number))
+		small.add_child(again)
+
+	_open_card(title, UI.XANH_LA if won else UI.DO, UI.XANH_LA_DAM if won else UI.DO_DAM, body)
+	if won:
+		_confetti()
+
+
+## Lỗi dữ liệu màn: bảng chỉ có nút về menu.
+func _show_message(title: String, message: String) -> void:
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 22)
+	var msg := UI.label(message, 28, UI.CHU_PHU)
+	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(msg)
+	var btn := UI.button("VỀ MENU", "xanh", 36)
+	btn.custom_minimum_size = Vector2(0, 104)
+	btn.pressed.connect(func(): show_menu())
+	body.add_child(btn)
+	_open_card(title, UI.DO, UI.DO_DAM, body)
+
+
+## Khung bảng chung: nền tối mờ, thẻ trắng nảy lên, dải tiêu đề màu.
+func _open_card(title: String, ribbon: Color, ribbon_edge: Color, body: Control) -> void:
 	_hide_overlay()
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 
 	var dim := ColorRect.new()
-	dim.color = Color(MUC, 0.45)
+	dim.color = Color(0.06, 0.1, 0.18, 0.0)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(dim)
+	create_tween().tween_property(dim, "color:a", 0.55, 0.25)
 
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _box(GIAY_SANG, 16, VACH, 2, 40))
-	card.custom_minimum_size = Vector2(520, 0)
-	card.set_anchors_preset(Control.PRESET_CENTER)
-	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	card.grow_vertical = Control.GROW_DIRECTION_BOTH
-	overlay.add_child(card)
+	var st := UI.style(UI.THE, 40, 14, UI.VIEN_THE, 40)
+	st.content_margin_top = 0
+	card.add_theme_stylebox_override("panel", st)
+	card.custom_minimum_size = Vector2(580, 0)
+	center.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 26)
+	card.add_child(col)
 
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 18)
-	card.add_child(box)
-	box.add_child(_label(title, 40, MUC))
-	var msg := _label(message, 26, MUC_NHAT)
-	msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(msg)
-	var btn := _button(action, true)
-	btn.custom_minimum_size = Vector2(0, 64)
-	btn.pressed.connect(on_press)
-	box.add_child(btn)
-	btn.grab_focus.call_deferred()
+	var rib := PanelContainer.new()
+	var rs := UI.style(ribbon, 28, 10, ribbon_edge, 14)
+	rs.expand_margin_left = 28
+	rs.expand_margin_right = 28
+	rs.expand_margin_top = 28
+	rib.add_theme_stylebox_override("panel", rs)
+	col.add_child(rib)
+	var tl := UI.label(title, 52, Color.WHITE, 14, ribbon_edge.darkened(0.3))
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rib.add_child(tl)
+	col.add_child(body)
+
+	# Thẻ nảy từ nhỏ ra
+	card.modulate.a = 0.0
+	card.scale = Vector2.ONE * 0.6
+	await get_tree().process_frame
+	if not is_instance_valid(card):
+		return
+	card.pivot_offset = card.size / 2.0
+	var t := create_tween().set_parallel()
+	t.tween_property(card, "modulate:a", 1.0, 0.18)
+	t.tween_property(card, "scale", Vector2.ONE, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _animate_stars(nodes: Array[Control], count: int) -> void:
+	for n in nodes:
+		n.scale = Vector2.ONE
+	await get_tree().create_timer(0.45).timeout
+	for i in count:
+		if not is_instance_valid(nodes[i]):
+			return
+		var n := nodes[i]
+		n.color = UI.VANG
+		n.outline = UI.VANG_DAM
+		n.pivot_offset = n.size / 2.0
+		n.scale = Vector2.ZERO
+		var t := create_tween()
+		t.tween_property(n, "scale", Vector2.ONE * 1.25, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		t.tween_property(n, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		sfx.play("star", 1.0 + i * 0.12)
+		await get_tree().create_timer(0.24).timeout
+
+
+## Pháo giấy màu rơi từ trên xuống khi thắng.
+func _confetti() -> void:
+	var vp := get_viewport_rect().size
+	var fx := CPUParticles2D.new()
+	fx.position = Vector2(vp.x / 2.0, -20)
+	fx.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents = Vector2(vp.x / 2.0, 10)
+	fx.amount = 90
+	fx.one_shot = true
+	fx.explosiveness = 0.7
+	fx.lifetime = 2.6
+	fx.direction = Vector2.DOWN
+	fx.spread = 25
+	fx.initial_velocity_min = 180
+	fx.initial_velocity_max = 380
+	fx.gravity = Vector2(0, 420)
+	fx.angular_velocity_min = -540
+	fx.angular_velocity_max = 540
+	fx.scale_amount_min = 8
+	fx.scale_amount_max = 15
+	var g := Gradient.new()
+	g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	g.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8])
+	g.colors = PackedColorArray([UI.VANG, UI.DO, UI.XANH, UI.XANH_LA, UI.TIM])
+	fx.color_initial_ramp = g
+	overlay.add_child(fx)
+	fx.emitting = true
 
 
 func _hide_overlay() -> void:
 	if overlay:
 		overlay.queue_free()
 		overlay = null
+
+
+# ---------- Menu chính ----------
+
+func show_menu() -> void:
+	_hide_overlay()
+	_hide_menu()
+	busy = false
+	world.visible = false
+	hud.visible = false
+	menu = Control.new()
+	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(menu)
+	menu.add_child(UI.sky())
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	menu.add_child(center)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 30)
+	col.custom_minimum_size.x = 600
+	center.add_child(col)
+
+	var title := UI.label(GAME_TITLE, 104, Color.WHITE, 28, UI.XANH_DAM)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var tag := UI.label("Ghép 3 xe cùng loại để dọn bãi", 26, UI.CHU)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(tag)
+
+	var count := 0
+	while Board.load_level_data(count + 1) != null:
+		count += 1
+	var next := 1
+	while next <= count and Progress.stars(next) > 0:
+		next += 1
+	if next > count:
+		next = 1
+	var play := UI.button("CHƠI MÀN %d" % next, "xanh_la", 48)
+	play.custom_minimum_size = Vector2(0, 132)
+	play.pressed.connect(func(): sfx.play("click"); load_level(next))
+	col.add_child(play)
+
+	var pick := UI.label("Chọn màn", 34, Color.WHITE, 12, UI.XANH_DAM)
+	pick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(pick)
+	var grid := HFlowContainer.new()
+	grid.alignment = FlowContainer.ALIGNMENT_CENTER
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 22)
+	col.add_child(grid)
+	for i in range(1, count + 1):
+		grid.add_child(_level_button(i))
+
+	var sound := UI.button("", "trang", 30, "sound_off" if sfx.muted else "sound_on")
+	sound.position = Vector2(get_viewport_rect().size.x - 124, 28)
+	sound.size = Vector2(96, 96)
+	sound.pressed.connect(func():
+		sfx.muted = not sfx.muted
+		Progress.set_muted(sfx.muted)
+		sfx.play("click")
+		sound.get_child(0).kind = "sound_off" if sfx.muted else "sound_on")
+	menu.add_child(sound)
+
+	# Tiêu đề nhún nhẹ liên tục
+	await get_tree().process_frame
+	if not is_instance_valid(title):
+		return
+	title.pivot_offset = title.size / 2.0
+	var bob := title.create_tween().set_loops()
+	bob.tween_property(title, "scale", Vector2(1.04, 0.97), 0.7).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(title, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE)
+
+
+## Ô chọn màn: số màn to, 3 sao nhỏ phía dưới (sáng theo kỷ lục).
+func _level_button(number: int) -> Button:
+	var stars := Progress.stars(number)
+	var b := UI.button(str(number), "vang" if stars > 0 else "xanh", 56)
+	b.custom_minimum_size = Vector2(164, 164)
+	var st: StyleBoxFlat = b.get_theme_stylebox("normal")
+	st.content_margin_bottom = 64
+	b.get_theme_stylebox("hover").content_margin_bottom = 64
+	b.get_theme_stylebox("pressed").content_margin_bottom = 56
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 2)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_top = -66
+	row.offset_bottom = -20
+	b.add_child(row)
+	for i in 3:
+		var on := i < stars
+		var s := UI.icon("star", Color.WHITE if on else Color(1, 1, 1, 0.35), Color(0, 0, 0, 0.25) if on else Color.TRANSPARENT)
+		s.custom_minimum_size = Vector2(40, 40)
+		row.add_child(s)
+	b.pressed.connect(func(): sfx.play("click"); load_level(number))
+	return b
+
+
+func _hide_menu() -> void:
+	if menu:
+		menu.queue_free()
+		menu = null
+	if world:
+		world.visible = true
+	if hud:
+		hud.visible = true
 
 
 # ---------- Tiện ích tạo node ----------
@@ -553,7 +986,7 @@ func _make_vehicle(color_key: String) -> Node3D:
 		car = load(VEHICLES[color_key]).new()
 	else:
 		car = load(XE_MAY).new()
-		car.mau = SPARE_COLORS.get(color_key, MUC_NHAT)
+		car.mau = SPARE_COLORS.get(color_key, Color("#5C4D3C"))
 		car.kieu = car.Kieu.XE_SO
 	return car
 
@@ -564,42 +997,3 @@ func _mat(color: Color) -> StandardMaterial3D:
 
 func _block(parent: Node3D, size: Vector3, pos: Vector3, color: Color, radius := 0.0) -> MeshInstance3D:
 	return K.box(parent, size, pos, _mat(color), Vector3.ZERO, radius)
-
-
-func _box(bg: Color, radius: int, border := Color.TRANSPARENT, border_w := 0, pad := 0) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.set_corner_radius_all(radius)
-	s.border_color = border
-	s.set_border_width_all(border_w)
-	s.set_content_margin_all(pad)
-	return s
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
-	return l
-
-
-func _button(text: String, primary: bool) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.add_theme_font_size_override("font_size", 26)
-	if primary:
-		b.add_theme_stylebox_override("normal", _box(SON, 12))
-		b.add_theme_stylebox_override("hover", _box(SON_DAM, 12))
-		b.add_theme_stylebox_override("pressed", _box(SON_DAM, 12))
-		b.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, 12, SON, 2))
-		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(state, Color.WHITE)
-	else:
-		b.add_theme_stylebox_override("normal", _box(Color.TRANSPARENT, 12, VIEN, 2))
-		b.add_theme_stylebox_override("hover", _box(GIAY_DAM, 12, VIEN, 2))
-		b.add_theme_stylebox_override("pressed", _box(GIAY_DAM, 12, VIEN, 2))
-		b.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, 12, SON, 2))
-		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			b.add_theme_color_override(state, MUC)
-	return b
