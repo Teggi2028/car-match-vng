@@ -17,6 +17,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Chạy game: `godot --path .`
 - Chạy solver: `godot --headless --path . --script tools/solver.gd`
 - Chạy test: `godot --headless --path . --script tools/play_test.gd`
+- Chụp ảnh màn chơi (cần màn hình): `godot --path . --script tools/chup_game.gd -- <màn> <file.png> [số_lần_chạm] [giây_chờ]`
 - Chụp ảnh model (cần màn hình): `godot --path . --script tools/preview_model.gd -- res://scripts/models/xe_cuu_thuong.gd docs/preview` (nhiều model: nối bằng dấu phẩy)
 
 ## Luật đã chốt (giả định, cần chơi game gốc để xác nhận)
@@ -28,6 +29,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 
 ## Quyết định
 - Độ khó đo bằng tỉ lệ thắng của người chơi "tham lam" (solver). Màn 5 ~25%, các màn trước ≥90%.
+- Bàn có đường vòng quanh; xe ra mép bàn rồi chạy theo đường vòng, rẽ vào bãi giữ xe phía dưới (không bay thẳng).
 - Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh hay model ngoài. Chữ và nút 2D giữ phong cách Giấy & Mực.
 - Chữ màu -> xe: R cứu hỏa, B CSGT, Y cứu thương, P xe tay ga, O xe côn tay, G xe số. Màu khác dùng xe số sơn màu đó. Không ghi tên hãng xe trong game.
 - Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io.
