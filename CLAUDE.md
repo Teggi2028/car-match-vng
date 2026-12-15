@@ -1,0 +1,27 @@
+# Car Match clone – bài về nhà VNGGames Launchpad (Builder)
+
+Dựng lại cơ chế chính của Car Match (Grand Games) bằng Godot 4.7, 5 màn khó dần.
+Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
+
+## Thư mục
+- `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
+- `scripts/board.gd` – luật chơi thuần (không vẽ), dùng chung cho game và solver.
+- `scripts/main.gd` – giao diện, chuyển động, nút chơi lại.
+- `tools/solver.gd` – kiểm tra màn giải được và số bước tối thiểu.
+- `AI_LOG.md` – nhật ký dùng AI (bắt buộc nộp).
+
+## Lệnh
+- Mở editor: `godot -e --path .`
+- Chạy game: `godot --path .`
+- Chạy solver: `godot --headless --path . --script tools/solver.gd`
+
+## Luật đã chốt (giả định, cần chơi game gốc để xác nhận)
+- Lưới ô vuông, mỗi xe chiếm 1 ô. `.` ô trống, `#` tường, chữ cái = màu xe.
+- Chạm xe được khi có đường thẳng trống từ xe ra mép bàn ở ít nhất 1 hướng.
+- Xe chạy vào khay chờ (`holder_size` ô). Đủ 3 xe cùng màu trong khay thì biến mất.
+- Thắng: hết xe trên bàn và khay trống. Thua: khay đầy mà không ghép được.
+- Mỗi màu phải có số xe chia hết cho 3.
+
+## Quyết định
+- Không dùng hình ảnh, chỉ khối màu (phong cách Giấy & Mực).
+- Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io.
