@@ -24,6 +24,15 @@ func _ready() -> void:
 	_streams["star"] = _tone([[1568, 0.05], [2093, 0.12]], "sine", 0.3)
 	_streams["win"] = _tone([[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.28]], "sine", 0.4)
 	_streams["lose"] = _tone([[392, 0.16], [330, 0.16], [262, 0.34]], "triangle", 0.4)
+	# Tiếng riêng khi chạm từng loại xe
+	_streams["xe_cuu_hoa"] = _siren(620, 980, 1.5, 0.42, "square", 0.13)        # còi hú lên xuống
+	_streams["xe_cuu_thuong"] = _tone([[960, 0.11], [770, 0.11], [960, 0.11], [770, 0.11]], "triangle", 0.3)  # bíu bo
+	_streams["xe_csgt"] = _whistle(0.3)                                          # còi tuýt có rung
+	_streams["xe_tay_ga"] = _horn([[0.07, 0.05], [0.09, 0.0]], [520, 655], 0.2)  # bíp bíp
+	_streams["xe_con_tay"] = _rev(0.38)                                          # rồ ga brừm
+	_streams["xe_so"] = _horn([[0.14, 0.0]], [415, 523], 0.2)                    # bim một tiếng
+	_streams["match2"] = _tone([[880, 0.07], [1109, 0.07], [1319, 0.07], [1760, 0.16]], "sine", 0.4)
+	_streams["match3"] = _tone([[988, 0.06], [1245, 0.06], [1480, 0.06], [1976, 0.2]], "sine", 0.4)
 
 
 func play(name: String, pitch := 1.0) -> void:
@@ -100,3 +109,63 @@ func _to_wav(data: PackedFloat32Array) -> AudioStreamWAV:
 	w.stereo = false
 	w.data = bytes
 	return w
+
+
+## Còi hú: tần số dao động giữa f_lo và f_hi, cycles vòng trong dur giây.
+func _siren(f_lo: float, f_hi: float, cycles: float, dur: float, kind: String, vol: float) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	var count := int(dur * RATE)
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / count
+		var f := lerpf(f_lo, f_hi, 0.5 - 0.5 * cos(t * cycles * TAU))
+		phase += f / RATE
+		data.append(_wave(kind, phase) * minf(1.0, t * 25.0) * minf(1.0, (1.0 - t) * 8.0) * vol)
+	return _to_wav(data)
+
+
+## Còi CSGT: sóng sin cao, rung nhanh (trill), thêm chút nhiễu hơi thổi.
+func _whistle(dur: float) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	var count := int(dur * RATE)
+	var phase := 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for i in count:
+		var t := float(i) / count
+		var f := 2700.0 + 220.0 * sin(t * dur * 38.0 * TAU)
+		phase += f / RATE
+		var env := minf(1.0, t * 20.0) * minf(1.0, (1.0 - t) * 6.0)
+		data.append((sin(phase * TAU) * 0.85 + rng.randf_range(-1, 1) * 0.08) * env * 0.28)
+	return _to_wav(data)
+
+
+## Còi xe máy: các tiếng bíp [độ dài, nghỉ], mỗi tiếng là hợp âm hai nốt sóng vuông.
+func _horn(beeps: Array, freqs: Array, vol: float) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	for b in beeps:
+		var count := int(b[0] * RATE)
+		for i in count:
+			var t := float(i) / count
+			var v := 0.0
+			for f in freqs:
+				v += _wave("square", f * i / float(RATE)) / freqs.size()
+			data.append(v * minf(1.0, t * 40.0) * minf(1.0, (1.0 - t) * 15.0) * vol)
+		for i in int(b[1] * RATE):
+			data.append(0.0)
+	return _to_wav(data)
+
+
+## Rồ ga xe côn tay: tiếng máy tăng tốc rồi nhả, có nhịp nổ.
+func _rev(dur: float) -> AudioStreamWAV:
+	var data := PackedFloat32Array()
+	var count := int(dur * RATE)
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / count
+		var f := 60.0 + 140.0 * sin(minf(t * 1.6, 1.0) * PI * 0.5) - 50.0 * maxf(0.0, t - 0.7)
+		phase += f / RATE
+		var saw := fmod(phase, 1.0) * 2.0 - 1.0
+		var pulse := 0.6 + 0.4 * sin(phase * TAU * 0.5)
+		data.append(saw * pulse * minf(1.0, t * 15.0) * pow(1.0 - t, 0.8) * 0.3)
+	return _to_wav(data)

@@ -18,6 +18,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Chạy game: `godot --path .`
 - Chạy solver: `godot --headless --path . --script tools/solver.gd`
 - Chạy test: `godot --headless --path . --script tools/play_test.gd`
+- Xuất âm thanh ra WAV để nghe thử: `godot --headless --path . --script tools/xuat_am_thanh.gd -- docs/am_thanh`
 - Chụp ảnh màn chơi (cần màn hình): `godot --path . --script tools/chup_game.gd -- <màn> <file.png> [số_lần_chạm] [giây_chờ]`
 - Chụp ảnh model (cần màn hình): `godot --path . --script tools/preview_model.gd -- res://scripts/models/xe_cuu_thuong.gd docs/preview` (nhiều model: nối bằng dấu phẩy)
 

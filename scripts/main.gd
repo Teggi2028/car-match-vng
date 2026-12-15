@@ -45,11 +45,11 @@ const XE_MAY := "res://scripts/models/xe_may.gd"
 const K := preload("res://scripts/models/model_kit.gd")
 
 const SLOT_W := 0.8       # bề ngang một chỗ trong bãi giữ xe
-const ROAD := 0.9         # bề rộng đường vòng quanh bàn, xe chạy trên đó về bãi
-const CORNER_R := 0.4     # bán kính cua khi xe rẽ
+const ROAD := 0.72        # bề rộng đường vòng quanh bàn, xe chạy trên đó về bãi
+const CORNER_R := 0.32    # bán kính cua khi xe rẽ
 const DRIVE_SPEED := 13.0 # tốc độ trung bình khi chạy về bãi (ô/giây)
 const CAM_PITCH := -50.0  # góc nghiêng camera (độ)
-const CAR_SCALE := 0.82   # thu nhỏ xe để không lấn sang ô bên cạnh
+const CAR_SCALE := 0.9    # thu nhỏ xe để không lấn sang ô bên cạnh
 const FACE_CAMERA := PI   # xe quay đầu về phía camera (+Z)
 
 var board: Board
@@ -73,6 +73,8 @@ var max_fill := 0  # số chỗ bãi bị chiếm nhiều nhất trong màn, dù
 var holder_mat: StandardMaterial3D
 var warn_label: Label3D
 var warn_tween: Tween
+var combo := 0  # số lần ghép liên tiếp, tiếng ghép cao dần
+var last_match_ms := -10000
 
 var world: Node3D
 var camera: Camera3D
@@ -282,7 +284,7 @@ func _build_level() -> void:
 	var outer := Vector2(w + 2 * ROAD, h + 2 * ROAD)
 	var holder_w := n * SLOT_W + 0.3
 	# Đảo cỏ nổi trên trời: mặt cỏ, thành đất dày bên dưới
-	var island_w := maxf(outer.x, holder_w) + 0.9
+	var island_w := maxf(outer.x, holder_w) + 0.6
 	var island_top := -outer.y / 2.0 - 0.45
 	var island_bottom := hz + 1.45
 	var island_d := island_bottom - island_top
@@ -360,7 +362,9 @@ func _build_level() -> void:
 
 	# Khung camera: góc bàn, góc bãi, kể cả chiều cao xe
 	bounds_points.clear()
-	var ix := island_w / 2.0
+	# Chiều ngang chỉ cần lọt vỉa hè (đảo cỏ hai bên được phép tràn ra mép màn hình),
+	# chiều dọc lấy cả đảo vì màn hình dọc còn dư chỗ.
+	var ix := maxf(outer.x, holder_w) / 2.0 + 0.14
 	for corner in [Vector3(-ix, -0.85, island_top), Vector3(ix, -0.85, island_top),
 			Vector3(-ix, -0.85, island_bottom), Vector3(ix, -0.85, island_bottom)]:
 		bounds_points.append(corner)
@@ -388,7 +392,7 @@ func _fit_camera() -> void:
 	var top := column.position.y + UI_TOP
 	var bottom := column.position.y + 1280.0 - UI_BOTTOM
 	var avail_h := (bottom - top) / vp.y
-	var avail_w := (COLUMN_W - 80.0) / vp.x
+	var avail_w := (COLUMN_W - 24.0) / vp.x
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.size = maxf((v_max - v_min) / avail_h, (u_max - u_min) / (avail_w * vp.x / vp.y))
 	var center_frac := (top + bottom) / 2.0 / vp.y
@@ -448,8 +452,8 @@ func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Node3D) -> void:
 	car_nodes.erase(p)
 	holder_nodes.insert(result.insert_at, car)
 	max_fill = maxi(max_fill, board.holder.size() + result.cleared.size() - (1 if result.cleared.size() > 0 else 0))
-	sfx.play("tap")
-	sfx.play("drive", randf_range(0.92, 1.08))
+	sfx.play(_tap_sound(color_key), randf_range(0.93, 1.08))
+	sfx.play("drive", randf_range(0.9, 1.1))
 	_update_hud()
 	# Nhún nhẹ như rồ ga trước khi chạy
 	var base_scale := car.scale
@@ -473,14 +477,18 @@ func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Node3D) -> void:
 			clampf(total / DRIVE_SPEED, 0.35, 1.0)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await t.finished
 	car.position = slot
-	sfx.play("park")
+	sfx.play("park", randf_range(0.9, 1.15))
 
 	if not result.cleared.is_empty():
 		var gone: Array[Node3D] = []
 		for i in result.cleared:
 			gone.append(holder_nodes[i])
 			holder_nodes.remove_at(i)
-		sfx.play("match")
+		# Ghép liên tiếp trong vòng 3 giây thì tiếng ghép lên cao dần
+		var now := Time.get_ticks_msec()
+		combo = combo + 1 if now - last_match_ms < 3000 else 0
+		last_match_ms = now
+		sfx.play(["match", "match2", "match3"][mini(combo, 2)], 1.0 + maxi(combo - 2, 0) * 0.06)
 		for n in gone:
 			_burst(n.position, CAR_COLORS.get(color_key, SPARE_COLORS.get(color_key, Color.WHITE)))
 		var pop := create_tween().set_parallel()
@@ -590,6 +598,12 @@ func _planter(pos: Vector3) -> void:
 	for b in [[Vector3(-0.12, 0.36, 0.06), 0.22, LA_CAY], [Vector3(0.13, 0.35, -0.08), 0.19, LA_CAY],
 			[Vector3(0.05, 0.44, 0.08), 0.17, LA_CAY_SANG], [Vector3(-0.06, 0.42, -0.13), 0.14, LA_CAY_SANG]]:
 		K.sphere(level_root, b[1], pos + b[0], _mat(b[2]), Vector3(1, 0.85, 1))
+
+
+## Tiếng khi chạm xe: mỗi loại một tiếng (còi hú, bíu bo, tuýt còi, bíp bíp, rồ ga).
+func _tap_sound(color_key: String) -> String:
+	var path: String = VEHICLES.get(color_key, "res://scripts/models/xe_so.gd")
+	return path.get_file().get_basename()
 
 
 ## Góc quay (quanh trục Y) để đầu xe (-Z) hướng theo dir trên lưới.
