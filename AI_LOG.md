@@ -10,3 +10,7 @@ Mẫu theo đề bài. Mỗi dòng là một việc có dùng AI. Cột cuối d
 | Luật chơi + giao diện | Claude Code | Viết board.gd (luật), main.gd (vẽ, animation, nút chơi lại) | _(điền sau khi review)_ |
 | Thiết kế 5 màn | Claude Code | Viết script Python tạm để thử nhiều cách xếp màu, chọn cách có độ khó đúng mục tiêu | Lần đầu màn 5 quá dễ (chơi tham lam thắng 92%), phải đổi khay còn 4 ô |
 | Solver + test | Claude Code | Viết solver.gd (kiểm tra giải được, đo tỉ lệ thắng) và play_test.gd | _(điền sau khi review)_ |
+| Model xe 3D | Claude Code | Dựng 6 xe Việt Nam (cứu hỏa, CSGT, cứu thương, tay ga, côn tay, xe số) từ khối cơ bản bằng code, viết công cụ chụp ảnh xem trước | _(điền sau)_ |
+| Ráp cảnh 3D vào game | Claude Code | Dựng bàn đường nhựa, bồn cây, bãi giữ xe, camera nghiêng; xe quay đầu chạy vào bãi | Hình khó nhìn, cạnh sắc; xe bay thẳng vào bãi như bị bốc lên, phải yêu cầu làm lại |
+| Trau chuốt đồ họa, đường chạy xe | Claude Code | Bo tròn cạnh khối, khử răng cưa, bóng mềm, thêm đường vòng quanh bàn; xe chạy theo đường và ôm cua vào bãi | _(điền sau khi chơi thử)_ |
+| Đối chiếu đề bài | Claude Code | Lập bảng yêu cầu của đề và việc đã/chưa làm | AI không cập nhật nhật ký này sau mỗi việc, phải nhắc |

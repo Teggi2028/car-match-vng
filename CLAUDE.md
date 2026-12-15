@@ -10,7 +10,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
-- `AI_LOG.md` – nhật ký dùng AI (bắt buộc nộp).
+- `AI_LOG.md` – nhật ký dùng AI (bắt buộc nộp, tối đa 15 dòng). Làm xong mỗi việc có dùng AI thì thêm dòng ngay.
 
 ## Lệnh
 - Mở editor: `godot -e --path .`
