@@ -1,0 +1,11 @@
+{
+  "name": "Bức tường",
+  "holder_size": 5,
+  "grid": [
+    "RR#BR",
+    "GGRGB",
+    "#...#",
+    "BGBGB",
+    "BG#RR"
+  ]
+}

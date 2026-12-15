@@ -5,15 +5,17 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 
 ## Thư mục
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
-- `scripts/board.gd` – luật chơi thuần (không vẽ), dùng chung cho game và solver.
+- `scripts/board.gd` – luật chơi thuần (không vẽ) + hàm `solve`, dùng chung cho game, solver, test.
 - `scripts/main.gd` – giao diện, chuyển động, nút chơi lại.
-- `tools/solver.gd` – kiểm tra màn giải được và số bước tối thiểu.
+- `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
+- `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
 - `AI_LOG.md` – nhật ký dùng AI (bắt buộc nộp).
 
 ## Lệnh
 - Mở editor: `godot -e --path .`
 - Chạy game: `godot --path .`
 - Chạy solver: `godot --headless --path . --script tools/solver.gd`
+- Chạy test: `godot --headless --path . --script tools/play_test.gd`
 
 ## Luật đã chốt (giả định, cần chơi game gốc để xác nhận)
 - Lưới ô vuông, mỗi xe chiếm 1 ô. `.` ô trống, `#` tường, chữ cái = màu xe.
@@ -23,5 +25,6 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Mỗi màu phải có số xe chia hết cho 3.
 
 ## Quyết định
+- Độ khó đo bằng tỉ lệ thắng của người chơi "tham lam" (solver). Màn 5 ~25%, các màn trước ≥90%.
 - Không dùng hình ảnh, chỉ khối màu (phong cách Giấy & Mực).
 - Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io.
