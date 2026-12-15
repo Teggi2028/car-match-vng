@@ -9,20 +9,22 @@ const UI_BOTTOM := 50.0
 const UI := preload("res://scripts/ui/ui_kit.gd")
 const SFX := preload("res://scripts/ui/sfx.gd")
 const Progress := preload("res://scripts/ui/progress.gd")
+const CLOUDS := preload("res://scripts/ui/clouds.gd")
 const GAME_TITLE := "GỠ KẸT XE"
 
 # Màu cảnh 3D
-const NHUA_DUONG := Color("#56514B")   # đường vòng quanh bàn
-const NEN_O := Color("#6A645C")        # mặt bãi đỗ trong lưới, sáng hơn đường một chút
-const VACH_DUONG := Color("#8C857B")
+const NHUA_DUONG := Color("#40444C")   # đường vòng quanh bàn
+const NEN_O := Color("#555B64")        # mặt bãi đỗ trong lưới, sáng hơn đường một chút
+const VACH_DUONG := Color("#8D939C")
 const VACH_GIUA := Color("#E9DFC6")    # vạch đứt giữa đường
-const VIA_HE := Color("#C2B69E")
+const VIA_HE := Color("#B9BEC6")
 const BE_TONG := Color("#C9BFAC")
 const LA_CAY := Color("#4E7A3E")
 const LA_CAY_SANG := Color("#6A9450")
-const NEN_BAI := Color("#7A736A")
+const NEN_BAI := Color("#3F5A7A")
 const VACH_BAI := Color("#EDE5D2")
-const CO := Color("#5FB43C")            # bãi cỏ quanh bàn
+const CO := Color("#4A8636")            # đảo cỏ dưới bàn
+const DAT := Color("#9A6B45")           # thành đất của đảo
 const CANH_BAO := Color("#E8453C")      # bãi sắp đầy
 # Màu chính từng loại xe, dùng cho hạt bung khi ghép xong
 const CAR_COLORS := {"R": Color("#E0352B"), "B": Color("#2F6FD6"), "Y": Color("#F4F1EA"),
@@ -150,32 +152,31 @@ func _build_world() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = CO
+	# Nền là lớp 2D phía sau (trời xanh, mây) thay cho màu trơn
+	env.background_mode = Environment.BG_CANVAS
+	env.background_canvas_max_layer = -1
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#FFF3E0")
-	env.ambient_light_energy = 0.5
+	env.ambient_light_color = Color("#DDE8F5")  # ánh trời hơi lạnh
+	env.ambient_light_energy = 0.42
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-62, 28, 0)
-	sun.light_color = Color("#FFF1DC")
-	sun.light_energy = 0.8
+	sun.light_color = Color("#FFF6EA")
+	sun.light_energy = 0.62
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6       # bóng mềm, không viền cứng
 	sun.shadow_opacity = 0.65
 	sun.directional_shadow_max_distance = 40.0
 	world.add_child(sun)
 
-	# Bãi cỏ rộng làm nền cho cả cảnh
-	var grass := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(80, 80)
-	grass.mesh = plane
-	grass.material_override = K.mat(CO, false, 0.95)
-	grass.position.y = -0.14
-	world.add_child(grass)
+	var sky_layer := CanvasLayer.new()
+	sky_layer.layer = -1
+	add_child(sky_layer)
+	sky_layer.add_child(UI.sky())
+	sky_layer.add_child(CLOUDS.new())
 
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -268,6 +269,14 @@ func _build_level() -> void:
 	var hz := _holder_z()
 	var outer := Vector2(w + 2 * ROAD, h + 2 * ROAD)
 	var holder_w := n * SLOT_W + 0.3
+	# Đảo cỏ nổi trên trời: mặt cỏ, thành đất dày bên dưới
+	var island_w := maxf(outer.x, holder_w) + 0.9
+	var island_top := -outer.y / 2.0 - 0.45
+	var island_bottom := hz + 1.45
+	var island_d := island_bottom - island_top
+	var island_z := (island_top + island_bottom) / 2.0
+	_block(level_root, Vector3(island_w - 0.2, 0.7, island_d - 0.2), Vector3(0, -0.5, island_z), DAT, 0.3)
+	_block(level_root, Vector3(island_w, 0.16, island_d), Vector3(0, -0.2, island_z), CO, 0.08)
 	# Vỉa hè bao ngoài, đường nhựa vòng quanh, mặt bãi đỗ trong lưới
 	_block(level_root, Vector3(outer.x + 0.24, 0.12, outer.y + 0.24), Vector3(0, -0.07, 0), VIA_HE, 0.1)
 	_block(level_root, Vector3(outer.x, 0.04, outer.y), Vector3(0, -0.02, 0), NHUA_DUONG, 0.012)
@@ -316,7 +325,7 @@ func _build_level() -> void:
 	sign_label.pixel_size = 0.0055
 	sign_label.modulate = Color.WHITE
 	sign_label.outline_size = 12
-	sign_label.outline_modulate = Color("#3E6B2C")
+	sign_label.outline_modulate = Color("#2E5422")
 	sign_label.font = UI.font()
 	sign_label.position = Vector3(0, 0.01, hz + 1.0)
 	sign_label.rotation_degrees = Vector3(-90, 0, 0)  # nằm phẳng trên mặt đất, đọc được từ camera
@@ -338,14 +347,11 @@ func _build_level() -> void:
 
 	# Khung camera: góc bàn, góc bãi, kể cả chiều cao xe
 	bounds_points.clear()
-	var hx := maxf(holder_w, outer.x) / 2.0 + 0.12
-	var ox := outer.x / 2.0 + 0.12
-	var oz := outer.y / 2.0 + 0.12
-	for corner in [Vector3(-ox, 0, -oz), Vector3(ox, 0, -oz),
-			Vector3(-hx, 0, hz + 1.2), Vector3(hx, 0, hz + 1.2),
-			Vector3(-hx, 0, oz), Vector3(hx, 0, oz)]:
+	var ix := island_w / 2.0
+	for corner in [Vector3(-ix, -0.85, island_top), Vector3(ix, -0.85, island_top),
+			Vector3(-ix, -0.85, island_bottom), Vector3(ix, -0.85, island_bottom)]:
 		bounds_points.append(corner)
-		bounds_points.append(corner + Vector3(0, 0.7, 0))
+		bounds_points.append(corner + Vector3(0, 1.55, 0))
 	_fit_camera()
 
 

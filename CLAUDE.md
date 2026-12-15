@@ -7,7 +7,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
 - `scripts/board.gd` – luật chơi thuần (không vẽ) + hàm `solve`, dùng chung cho game, solver, test.
 - `scripts/main.gd` – menu chọn màn, cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chuyển động, HUD và bảng thắng/thua.
-- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `sfx.gd` (âm thanh tạo bằng code), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
+- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `clouds.gd` (mây nền), `sfx.gd` (âm thanh tạo bằng code), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
 - `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
