@@ -1,12 +1,10 @@
 extends Control
-## Giao diện: vẽ bàn, xe, khay chờ, animation và các nút.
+## Giao diện: bàn chơi 3D (xe Việt Nam), bãi giữ xe, animation; chữ và nút vẽ 2D đè lên trên.
 ## Luật chơi nằm trong board.gd, file này chỉ hỏi Board rồi vẽ theo.
 
-const COLUMN_W := 720.0  # nội dung luôn nằm trong cột rộng 720, canh giữa màn hình
-const BOARD_TOP := 190.0
-const BOARD_MAX := Vector2(600, 720)
-const HOLDER_TOP := 1010.0
-const GAP := 8.0
+const COLUMN_W := 720.0  # chữ và nút luôn nằm trong cột rộng 720, canh giữa màn hình
+const UI_TOP := 170.0     # phần trên cột dành cho tiêu đề, cảnh 3D nằm bên dưới
+const UI_BOTTOM := 50.0
 
 # Màu giao diện (phong cách Giấy & Mực)
 const GIAY := Color("#EFE6D2")
@@ -19,36 +17,59 @@ const VIEN := Color("#8A7A62")
 const SON := Color("#B3360B")
 const SON_DAM := Color("#8F2A08")
 
-# Màu xe theo chữ cái trong file JSON
-const CAR_COLORS := {
-	"R": Color("#C4442E"), "B": Color("#2F6690"), "G": Color("#5B8A3C"),
-	"Y": Color("#E0B43C"), "P": Color("#7D4E8A"), "O": Color("#E07B2C"),
-	"T": Color("#2E8C83"), "N": Color("#7A5539"), "K": Color("#D9739A"),
+# Màu cảnh 3D
+const NHUA_DUONG := Color("#4A4642")
+const VACH_DUONG := Color("#77716A")
+const BE_TONG := Color("#B8AE9C")
+const LA_CAY := Color("#3F6B35")
+const NEN_BAI := Color("#6E675F")
+const VACH_BAI := Color("#E8E0CC")
+
+# Chữ cái trong file JSON -> loại xe
+const VEHICLES := {
+	"R": "res://scripts/models/xe_cuu_hoa.gd",
+	"B": "res://scripts/models/xe_csgt.gd",
+	"Y": "res://scripts/models/xe_cuu_thuong.gd",
+	"P": "res://scripts/models/xe_tay_ga.gd",
+	"O": "res://scripts/models/xe_con_tay.gd",
+	"G": "res://scripts/models/xe_so.gd",
 }
-const LIGHT_CARS := ["Y", "O", "K"]  # xe sáng màu thì chữ dùng màu mực
+# Màu chưa có loại xe riêng thì dùng xe số sơn màu đó
+const SPARE_COLORS := {"T": Color("#2E8C83"), "N": Color("#7A5539"), "K": Color("#D9739A")}
+const XE_MAY := "res://scripts/models/xe_may.gd"
+
+const SLOT_W := 0.8       # bề ngang một chỗ trong bãi giữ xe
+const CAM_PITCH := -50.0  # góc nghiêng camera (độ)
+const CAR_SCALE := 0.82   # thu nhỏ xe để không lấn sang ô bên cạnh
+const FACE_CAMERA := PI   # xe quay đầu về phía camera (+Z)
 
 var board: Board
 var level_number := 1
 var level_name := ""
 var busy := false  # đang chạy animation thì chặn chạm
-var cell_size := 0.0
-var board_origin := Vector2.ZERO
-var car_nodes := {}  # Vector2i -> Panel, xe còn trên bàn
-var holder_nodes: Array[Panel] = []  # xe trong khay, cùng thứ tự với board.holder
+var car_nodes := {}  # Vector2i -> Node3D, xe còn trên bàn
+var holder_nodes: Array[Node3D] = []  # xe trong bãi, cùng thứ tự với board.holder
 
 var column: Control
-var layer: Control  # chứa bàn, xe, khay; dựng lại mỗi khi nạp màn
 var title_label: Label
 var step_label: Label
 var overlay: Control
 
+var world: Node3D
+var camera: Camera3D
+var level_root: Node3D  # chứa bàn, xe, bãi; dựng lại mỗi khi nạp màn
+var bounds_points: Array[Vector3] = []  # các điểm cần lọt khung camera
+
 
 func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column = Control.new()
 	column.size = Vector2(COLUMN_W, 1280)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
+	_build_world()
 	_build_static_ui()
-	get_viewport().size_changed.connect(_center_column)
+	get_viewport().size_changed.connect(_on_resize)
 	_center_column()
 	load_level(1)
 
@@ -56,6 +77,15 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
 		load_level(level_number)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var p: Variant = _pick_car(event.position)
+		if p != null:
+			_on_car_input(event, p)
+
+
+func _on_resize() -> void:
+	_center_column()
+	_fit_camera()
 
 
 func _center_column() -> void:
@@ -80,10 +110,37 @@ func load_level(number: int) -> void:
 	level_number = number
 	level_name = data.get("name", "")
 	board = Board.from_dict(data)
-	_build_level_ui()
+	_build_level()
 
 
-# ---------- Dựng giao diện ----------
+# ---------- Dựng cảnh ----------
+
+func _build_world() -> void:
+	world = Node3D.new()
+	add_child(world)
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = GIAY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#FFF6E6")
+	env.ambient_light_energy = 0.5
+	var we := WorldEnvironment.new()
+	we.environment = env
+	world.add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-60, 30, 0)
+	sun.light_energy = 0.8
+	sun.shadow_enabled = true
+	world.add_child(sun)
+
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.rotation_degrees = Vector3(CAM_PITCH, 0, 0)
+	camera.far = 100
+	world.add_child(camera)
+
 
 func _build_static_ui() -> void:
 	# Lề đỏ dọc kiểu sổ tay
@@ -91,6 +148,7 @@ func _build_static_ui() -> void:
 	margin.color = Color(SON, 0.55)
 	margin.position = Vector2(28, 0)
 	margin.size = Vector2(2, 1280)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(margin)
 
 	step_label = _label("", 22, MUC_NHAT)
@@ -108,76 +166,131 @@ func _build_static_ui() -> void:
 	column.add_child(restart)
 
 
-func _build_level_ui() -> void:
-	if layer:
-		layer.queue_free()
+func _build_level() -> void:
+	if level_root:
+		level_root.queue_free()
 	car_nodes.clear()
 	holder_nodes.clear()
-	layer = Control.new()
-	layer.size = column.size
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(layer)
-	column.move_child(layer, 1)  # nằm dưới tiêu đề và nút
+	level_root = Node3D.new()
+	world.add_child(level_root)
 
 	step_label.text = "MÀN %d" % level_number
 	title_label.text = level_name
 
-	# Bàn đỗ xe: ô vuông vừa khít khung BOARD_MAX
-	cell_size = floor(min(BOARD_MAX.x / board.width, BOARD_MAX.y / board.height, 110.0))
-	var board_px := Vector2(board.width, board.height) * cell_size
-	board_origin = Vector2((COLUMN_W - board_px.x) / 2.0, BOARD_TOP + (BOARD_MAX.y - board_px.y) / 2.0)
-
-	var bg := Panel.new()
-	bg.add_theme_stylebox_override("panel", _box(GIAY_SANG, 16, VACH, 2))
-	bg.position = board_origin - Vector2(14, 14)
-	bg.size = board_px + Vector2(28, 28)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(bg)
+	var w := float(board.width)
+	var h := float(board.height)
+	# Mặt đường nhựa và vạch kẻ ô
+	_block(level_root, Vector3(w + 0.3, 0.12, h + 0.3), Vector3(0, -0.06, 0), NHUA_DUONG)
+	for x in board.width + 1:
+		_block(level_root, Vector3(0.025, 0.004, h), Vector3(x - w / 2.0, 0.002, 0), VACH_DUONG)
+	for y in board.height + 1:
+		_block(level_root, Vector3(w, 0.004, 0.025), Vector3(0, 0.002, y - h / 2.0), VACH_DUONG)
 
 	for y in board.height:
 		for x in board.width:
 			var p := Vector2i(x, y)
-			var spot := Panel.new()
-			spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var is_wall := board.get_cell(p) == Board.WALL
-			spot.add_theme_stylebox_override("panel", _box(VIEN if is_wall else GIAY_DAM, 8))
-			spot.position = _cell_pos(p)
-			spot.size = Vector2.ONE * (cell_size - GAP)
-			layer.add_child(spot)
-			if board.is_car(p):
-				var car := _make_car(board.get_cell(p))
+			if board.get_cell(p) == Board.WALL:
+				# Bồn cây bê tông chắn đường
+				_block(level_root, Vector3(0.86, 0.26, 0.86), _cell_pos(p) + Vector3(0, 0.13, 0), BE_TONG)
+				var bush := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = 0.32
+				sm.height = 0.4
+				bush.mesh = sm
+				bush.material_override = _mat(LA_CAY)
+				bush.position = _cell_pos(p) + Vector3(0, 0.36, 0)
+				level_root.add_child(bush)
+			elif board.is_car(p):
+				var car := _make_vehicle(board.get_cell(p))
 				car.position = _cell_pos(p)
-				car.size = Vector2.ONE * (cell_size - GAP)
-				car.gui_input.connect(_on_car_input.bind(p))
-				layer.add_child(car)
+				car.rotation.y = FACE_CAMERA
+				car.scale *= CAR_SCALE
+				level_root.add_child(car)
 				car_nodes[p] = car
 
-	# Khay chờ
-	var holder_label := _label("KHAY CHỜ · %d Ô" % board.holder_size, 20, MUC_NHAT)
-	holder_label.position = Vector2(60, HOLDER_TOP - 44)
-	layer.add_child(holder_label)
-	for i in board.holder_size:
-		var slot := Panel.new()
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_theme_stylebox_override("panel", _box(GIAY_SANG, 10, VIEN, 2))
-		slot.position = _slot_pos(i)
-		slot.size = Vector2.ONE * _slot_size()
-		layer.add_child(slot)
-
-
-func _cell_pos(p: Vector2i) -> Vector2:
-	return board_origin + Vector2(p) * cell_size + Vector2.ONE * GAP / 2.0
-
-
-func _slot_size() -> float:
+	# Bãi giữ xe phía dưới bàn
 	var n := board.holder_size
-	return floor(min(84.0, (COLUMN_W - 120.0 - GAP * (n - 1)) / n))
+	var hz := _holder_z()
+	_block(level_root, Vector3(n * SLOT_W + 0.3, 0.1, 1.3), Vector3(0, -0.05, hz), NEN_BAI)
+	for i in n + 1:
+		_block(level_root, Vector3(0.025, 0.004, 1.1), Vector3((i - n / 2.0) * SLOT_W, 0.002, hz), VACH_BAI)
+	var sign_label := Label3D.new()
+	sign_label.text = "BÃI GIỮ XE · %d CHỖ" % n
+	sign_label.font_size = 64
+	sign_label.pixel_size = 0.004
+	sign_label.modulate = MUC_NHAT
+	sign_label.outline_size = 0
+	sign_label.position = Vector3(0, 0.01, hz + 0.9)
+	sign_label.rotation_degrees = Vector3(-90, 0, 0)  # nằm phẳng trên mặt đất, đọc được từ camera
+	level_root.add_child(sign_label)
+
+	# Khung camera: góc bàn, góc bãi, kể cả chiều cao xe
+	bounds_points.clear()
+	var half_slot := n * SLOT_W / 2.0 + 0.15
+	for corner in [Vector3(-w / 2 - 0.15, 0, -h / 2 - 0.15), Vector3(w / 2 + 0.15, 0, -h / 2 - 0.15),
+			Vector3(-half_slot, 0, hz + 1.1), Vector3(half_slot, 0, hz + 1.1),
+			Vector3(-w / 2 - 0.15, 0, h / 2 + 0.15), Vector3(w / 2 + 0.15, 0, h / 2 + 0.15)]:
+		bounds_points.append(corner)
+		bounds_points.append(corner + Vector3(0, 0.7, 0))
+	_fit_camera()
 
 
-func _slot_pos(i: int) -> Vector2:
-	var s := _slot_size()
-	var total := s * board.holder_size + GAP * (board.holder_size - 1)
-	return Vector2((COLUMN_W - total) / 2.0 + i * (s + GAP), HOLDER_TOP)
+## Đặt camera chiếu thẳng (orthographic) sao cho bàn và bãi lọt vùng giữa tiêu đề và đáy màn hình.
+func _fit_camera() -> void:
+	if bounds_points.is_empty():
+		return
+	var vp := get_viewport_rect().size
+	var b := camera.basis
+	var u_min := INF
+	var u_max := -INF
+	var v_min := INF
+	var v_max := -INF
+	for p in bounds_points:
+		var u := p.dot(b.x)
+		var v := p.dot(b.y)
+		u_min = minf(u_min, u)
+		u_max = maxf(u_max, u)
+		v_min = minf(v_min, v)
+		v_max = maxf(v_max, v)
+	var top := column.position.y + UI_TOP
+	var bottom := column.position.y + 1280.0 - UI_BOTTOM
+	var avail_h := (bottom - top) / vp.y
+	var avail_w := (COLUMN_W - 80.0) / vp.x
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.size = maxf((v_max - v_min) / avail_h, (u_max - u_min) / (avail_w * vp.x / vp.y))
+	var center_frac := (top + bottom) / 2.0 / vp.y
+	var u_c := (u_min + u_max) / 2.0
+	var v_c := (v_min + v_max) / 2.0 + (center_frac - 0.5) * camera.size
+	camera.position = b.x * u_c + b.y * v_c + b.z * 30.0
+
+
+func _cell_pos(p: Vector2i) -> Vector3:
+	return Vector3(p.x - (board.width - 1) / 2.0, 0, p.y - (board.height - 1) / 2.0)
+
+
+func _holder_z() -> float:
+	return board.height / 2.0 + 1.25
+
+
+func _slot_pos(i: int) -> Vector3:
+	return Vector3((i - (board.holder_size - 1) / 2.0) * SLOT_W, 0, _holder_z())
+
+
+## Ô có xe dưới con trỏ: bắn tia từ camera, lấy hộp bao xe gần nhất.
+func _pick_car(screen_pos: Vector2) -> Variant:
+	if camera == null:
+		return null
+	var from := camera.project_ray_origin(screen_pos)
+	var dir := camera.project_ray_normal(screen_pos)
+	var best: Variant = null
+	var best_d := INF
+	for p in car_nodes:
+		var box := AABB(_cell_pos(p) - Vector3(0.48, 0, 0.48), Vector3(0.96, 0.7, 0.96))
+		var hit: Variant = box.intersects_ray(from, dir)
+		if hit != null and from.distance_to(hit) < best_d:
+			best_d = from.distance_to(hit)
+			best = p
+	return best
 
 
 # ---------- Chơi ----------
@@ -185,9 +298,9 @@ func _slot_pos(i: int) -> Vector2:
 func _on_car_input(event: InputEvent, p: Vector2i) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if busy or overlay != null:
+	if busy or overlay != null or not car_nodes.has(p):
 		return
-	var car: Panel = car_nodes[p]
+	var car: Node3D = car_nodes[p]
 	var dir := board.exit_dir(p)
 	if dir == Vector2i.ZERO:
 		_shake(car)
@@ -195,37 +308,38 @@ func _on_car_input(event: InputEvent, p: Vector2i) -> void:
 	_drive_to_holder(p, dir, car)
 
 
-func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Panel) -> void:
+func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Node3D) -> void:
 	busy = true
 	var result := board.tap(p)
 	car_nodes.erase(p)
-	car.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	car.move_to_front()
 	holder_nodes.insert(result.insert_at, car)
 
-	# Các xe trong khay dịch sang nhường chỗ
+	# Các xe trong bãi dịch sang nhường chỗ
 	_layout_holder(car)
 
-	# Xe chạy thẳng ra mép bàn rồi vào khay
+	# Xe quay đầu, chạy thẳng ra mép bàn rồi vào bãi
 	var last := p
 	while board.inside(last + dir):
 		last += dir
 	var edge := _cell_pos(last + dir)
 	var t := create_tween()
-	t.tween_property(car, "position", edge, 0.04 * (last - p).length() + 0.08)
-	t.tween_property(car, "position", _slot_pos(result.insert_at), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.parallel().tween_property(car, "size", Vector2.ONE * _slot_size(), 0.18)
+	_turn(t, car, car.rotation.y, _heading(dir), 0.1)
+	t.tween_property(car, "position", edge, 0.05 * (last - p).length() + 0.1)
+	var slot := _slot_pos(result.insert_at)
+	t.tween_property(car, "position", slot, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel()
+	_turn(t, car, _heading(dir), FACE_CAMERA, 0.3)
 	await t.finished
 
 	if not result.cleared.is_empty():
-		var gone: Array[Panel] = []
+		var gone: Array[Node3D] = []
 		for i in result.cleared:
 			gone.append(holder_nodes[i])
 			holder_nodes.remove_at(i)
 		var pop := create_tween().set_parallel()
 		for n in gone:
-			n.pivot_offset = n.size / 2.0
-			pop.tween_property(n, "scale", Vector2.ZERO, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			pop.tween_property(n, "position:y", 0.5, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			pop.tween_property(n, "scale", Vector3.ZERO, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		await pop.finished
 		for n in gone:
 			n.queue_free()
@@ -236,18 +350,29 @@ func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Panel) -> void:
 	_check_end()
 
 
-## Tween mọi xe trong khay về đúng ô của nó (trừ xe đang chạy tới).
-func _layout_holder(skip: Panel = null) -> void:
+## Góc quay (quanh trục Y) để đầu xe (-Z) hướng theo dir trên lưới.
+func _heading(dir: Vector2i) -> float:
+	return atan2(-float(dir.x), -float(dir.y))
+
+
+## Thêm bước quay xe vào tween, quay theo chiều ngắn nhất.
+func _turn(t: Tween, car: Node3D, from: float, to: float, duration: float) -> void:
+	var target := from + wrapf(to - from, -PI, PI)
+	t.tween_method(func(a: float): car.rotation.y = a, from, target, duration)
+
+
+## Tween mọi xe trong bãi về đúng chỗ của nó (trừ xe đang chạy tới).
+func _layout_holder(skip: Node3D = null) -> void:
 	for i in holder_nodes.size():
 		var n := holder_nodes[i]
 		if n != skip:
 			create_tween().tween_property(n, "position", _slot_pos(i), 0.12)
 
 
-func _shake(car: Panel) -> void:
+func _shake(car: Node3D) -> void:
 	var x := car.position.x
 	var t := create_tween()
-	for offset in [-7.0, 7.0, -4.0, 0.0]:
+	for offset in [-0.08, 0.08, -0.05, 0.0]:
 		t.tween_property(car, "position:x", x + offset, 0.04)
 
 
@@ -258,7 +383,7 @@ func _check_end() -> void:
 		else:
 			_show_overlay("Xong hết các màn", "Đã qua %d màn." % level_number, "Chơi lại từ đầu", func(): load_level(1))
 	elif board.is_lost():
-		var reason := "Khay chờ đã đầy." if board.holder.size() >= board.holder_size else "Không còn xe nào chạy ra được."
+		var reason := "Bãi giữ xe đã đầy." if board.holder.size() >= board.holder_size else "Không còn xe nào chạy ra được."
 		_show_overlay("Thua rồi", reason, "Chơi lại", func(): load_level(level_number))
 
 
@@ -305,21 +430,33 @@ func _hide_overlay() -> void:
 
 # ---------- Tiện ích tạo node ----------
 
-func _make_car(color_key: String) -> Panel:
-	var color: Color = CAR_COLORS.get(color_key, MUC_NHAT)
-	var car := Panel.new()
-	var style := _box(color, 12)
-	style.border_width_bottom = 6  # viền dưới đậm hơn cho xe có khối
-	style.border_color = color.darkened(0.3)
-	car.add_theme_stylebox_override("panel", style)
-	# Chữ cái để người mù màu vẫn phân biệt được
-	var letter := _label(color_key, 28, MUC if color_key in LIGHT_CARS else Color.WHITE)
-	letter.set_anchors_preset(Control.PRESET_FULL_RECT)
-	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	car.add_child(letter)
+func _make_vehicle(color_key: String) -> Node3D:
+	var car: Node3D
+	if VEHICLES.has(color_key):
+		car = load(VEHICLES[color_key]).new()
+	else:
+		car = load(XE_MAY).new()
+		car.mau = SPARE_COLORS.get(color_key, MUC_NHAT)
+		car.kieu = car.Kieu.XE_SO
 	return car
+
+
+func _mat(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = 0.8
+	return m
+
+
+func _block(parent: Node3D, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _mat(color)
+	mi.position = pos
+	parent.add_child(mi)
+	return mi
 
 
 func _box(bg: Color, radius: int, border := Color.TRANSPARENT, border_w := 0, pad := 0) -> StyleBoxFlat:

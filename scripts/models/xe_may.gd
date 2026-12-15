@@ -51,7 +51,7 @@ func _ready() -> void:
 
 	if co_nguoi:
 		_nguoi_lai(kieu == Kieu.CON_TAY)
-	scale = Vector3.ONE * 1.1
+	scale *= 1.1  # xe máy nhỏ, phóng to một chút cho dễ nhìn
 
 
 # Tay ga: sàn để chân phẳng, yếm trước che chân, đuôi tròn trịa

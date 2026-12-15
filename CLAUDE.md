@@ -6,7 +6,8 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 ## Thư mục
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
 - `scripts/board.gd` – luật chơi thuần (không vẽ) + hàm `solve`, dùng chung cho game, solver, test.
-- `scripts/main.gd` – giao diện, chuyển động, nút chơi lại.
+- `scripts/main.gd` – cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chuyển động, chữ và nút 2D đè lên.
+- `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
 - `AI_LOG.md` – nhật ký dùng AI (bắt buộc nộp).
@@ -16,6 +17,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Chạy game: `godot --path .`
 - Chạy solver: `godot --headless --path . --script tools/solver.gd`
 - Chạy test: `godot --headless --path . --script tools/play_test.gd`
+- Chụp ảnh model (cần màn hình): `godot --path . --script tools/preview_model.gd -- res://scripts/models/xe_cuu_thuong.gd docs/preview` (nhiều model: nối bằng dấu phẩy)
 
 ## Luật đã chốt (giả định, cần chơi game gốc để xác nhận)
 - Lưới ô vuông, mỗi xe chiếm 1 ô. `.` ô trống, `#` tường, chữ cái = màu xe.
@@ -26,5 +28,6 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 
 ## Quyết định
 - Độ khó đo bằng tỉ lệ thắng của người chơi "tham lam" (solver). Màn 5 ~25%, các màn trước ≥90%.
-- Không dùng hình ảnh, chỉ khối màu (phong cách Giấy & Mực).
+- Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh hay model ngoài. Chữ và nút 2D giữ phong cách Giấy & Mực.
+- Chữ màu -> xe: R cứu hỏa, B CSGT, Y cứu thương, P xe tay ga, O xe côn tay, G xe số. Màu khác dùng xe số sơn màu đó. Không ghi tên hãng xe trong game.
 - Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io.
