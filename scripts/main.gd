@@ -93,6 +93,7 @@ func _ready() -> void:
 	_build_hud()
 	get_viewport().size_changed.connect(_on_resize)
 	_center_column()
+	_tune_quality()
 	show_menu()
 
 
@@ -113,6 +114,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_resize() -> void:
 	_center_column()
 	_fit_camera()
+	_tune_quality()
+
+
+## Khử răng cưa theo cỡ màn hình: cửa sổ nhỏ thì vẽ 3D lớn hơn rồi thu lại (mịn, rẻ hơn MSAA),
+## màn hình lớn (điện thoại, web toàn màn hình) đã đủ điểm ảnh nên chỉ bật MSAA 2x cho nhẹ.
+func _tune_quality() -> void:
+	var vp := get_viewport()
+	var scale := clampf(1600.0 / maxf(get_window().size.y, 1.0), 1.0, 2.0)  # theo điểm ảnh thật của cửa sổ
+	vp.scaling_3d_scale = scale
+	vp.msaa_3d = Viewport.MSAA_DISABLED if scale >= 1.5 else Viewport.MSAA_2X
 
 
 func _center_column() -> void:
@@ -167,9 +178,10 @@ func _build_world() -> void:
 	sun.light_color = Color("#FFF6EA")
 	sun.light_energy = 0.62
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.6       # bóng mềm, không viền cứng
+	sun.shadow_blur = 2.2       # bóng mềm, không viền cứng
 	sun.shadow_opacity = 0.65
-	sun.directional_shadow_max_distance = 40.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL  # một lớp bóng phủ cả bàn, nét hơn
+	sun.directional_shadow_max_distance = 30.0
 	world.add_child(sun)
 
 	var sky_layer := CanvasLayer.new()
@@ -306,6 +318,7 @@ func _build_level() -> void:
 				car.rotation.y = FACE_CAMERA
 				car.scale *= CAR_SCALE
 				level_root.add_child(car)
+				K.bake(car)
 				car_nodes[p] = car
 
 	# Bãi giữ xe ngay dưới đường vòng, nối liền mặt đường

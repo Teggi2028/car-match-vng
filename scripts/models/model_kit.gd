@@ -6,7 +6,7 @@ extends RefCounted
 static var _mats := {}
 static var _boxes := {}
 
-const BEVEL_STEPS := 2  # số bước chia mỗi nửa cung bo (mỗi cạnh bo có 2*BEVEL_STEPS đoạn)
+const BEVEL_STEPS := 3  # số bước chia mỗi nửa cung bo (mỗi cạnh bo có 2*BEVEL_STEPS đoạn)
 
 
 # Vật liệu dùng chung theo màu (mỗi màu chỉ tạo một lần)
@@ -27,7 +27,7 @@ static func mat(color: Color, glow := false, rough := 0.55) -> StandardMaterial3
 
 # Hộp bo tròn cạnh. Bán kính bo tự tính theo cạnh ngắn nhất; khối quá mỏng (kính, decal) giữ cạnh vuông.
 static func box(parent: Node3D, size: Vector3, pos: Vector3, m: Material, rot_deg := Vector3.ZERO, radius := -1.0) -> MeshInstance3D:
-	var r := radius if radius >= 0.0 else minf(minf(size.x, minf(size.y, size.z)) * 0.28, 0.045)
+	var r := radius if radius >= 0.0 else minf(minf(size.x, minf(size.y, size.z)) * 0.34, 0.06)
 	var mi := MeshInstance3D.new()
 	mi.mesh = rounded_box_mesh(size, r)
 	mi.material_override = m
@@ -43,7 +43,7 @@ static func wheel(parent: Node3D, radius: float, width: float, pos: Vector3, tir
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = width
-	mesh.radial_segments = 16
+	mesh.radial_segments = 24
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = tire
@@ -70,7 +70,7 @@ static func cyl(parent: Node3D, radius: float, height: float, pos: Vector3, m: M
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
-	mesh.radial_segments = 12
+	mesh.radial_segments = 20
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = m
@@ -84,8 +84,8 @@ static func sphere(parent: Node3D, radius: float, pos: Vector3, m: Material, sca
 	var mesh := SphereMesh.new()
 	mesh.radius = radius
 	mesh.height = radius * 2
-	mesh.radial_segments = 16
-	mesh.rings = 8
+	mesh.radial_segments = 24
+	mesh.rings = 12
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = m
@@ -120,6 +120,8 @@ static func rounded_box_mesh(size: Vector3, r: float) -> Mesh:
 		plain.size = size
 		return plain
 	r = minf(r, minf(size.x, minf(size.y, size.z)) * 0.5)
+	# Khối nhỏ chỉ cần ít bước bo, nhìn vẫn tròn mà đỡ nặng
+	var steps := 1 if r < 0.015 else (2 if r < 0.035 else BEVEL_STEPS)
 	var key := "%.4f|%.4f|%.4f|%.4f" % [size.x, size.y, size.z, r]
 	if _boxes.has(key):
 		return _boxes[key]
@@ -133,8 +135,8 @@ static func rounded_box_mesh(size: Vector3, r: float) -> Mesh:
 		var a: int = axes[0]
 		var b: int = axes[1]
 		var c: int = axes[2]
-		var us := _bevel_coords(half[b], r)
-		var vs := _bevel_coords(half[c], r)
+		var us := _bevel_coords(half[b], r, steps)
+		var vs := _bevel_coords(half[c], r, steps)
 		for sg in [1.0, -1.0]:
 			var base := verts.size()
 			for v in vs:
@@ -170,10 +172,40 @@ static func rounded_box_mesh(size: Vector3, r: float) -> Mesh:
 
 
 # Tọa độ lưới dọc một trục của mặt: dày ở hai mép (vùng bo), một ô lớn ở giữa.
-static func _bevel_coords(h: float, r: float) -> PackedFloat32Array:
+static func _bevel_coords(h: float, r: float, steps: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	for k in range(BEVEL_STEPS, -1, -1):
-		out.append(-(h - r) - r * tan(PI / 4.0 * k / BEVEL_STEPS))
-	for k in BEVEL_STEPS + 1:
-		out.append((h - r) + r * tan(PI / 4.0 * k / BEVEL_STEPS))
+	for k in range(steps, -1, -1):
+		out.append(-(h - r) - r * tan(PI / 4.0 * k / steps))
+	for k in steps + 1:
+		out.append((h - r) + r * tan(PI / 4.0 * k / steps))
 	return out
+
+
+## Gộp mọi khối con cùng chất liệu thành một lưới duy nhất để giảm số lệnh vẽ
+## (mỗi xe từ ~50 khối còn vài lưới). Chữ Label3D giữ nguyên.
+static func bake(root: Node3D) -> void:
+	var groups := {}  # Material -> SurfaceTool
+	var order: Array[Material] = []
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m: Material = mi.material_override
+		var xf: Transform3D = mi.transform
+		var n: Node = mi.get_parent()
+		while n != root:
+			xf = n.transform * xf
+			n = n.get_parent()
+		if not groups.has(m):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groups[m] = st
+			order.append(m)
+		for i in mi.mesh.get_surface_count():
+			groups[m].append_from(mi.mesh, i, xf)
+		mi.get_parent().remove_child(mi)
+		mi.free()
+	var mesh := ArrayMesh.new()
+	for m in order:
+		groups[m].commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+	var out := MeshInstance3D.new()
+	out.mesh = mesh
+	root.add_child(out)

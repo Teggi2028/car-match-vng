@@ -32,6 +32,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Độ khó đo bằng tỉ lệ thắng của người chơi "tham lam" (solver). Màn 5 ~25%, các màn trước ≥90%.
 - Bàn có đường vòng quanh; xe ra mép bàn rồi chạy theo đường vòng, rẽ vào bãi giữ xe phía dưới (không bay thẳng).
 - Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh, model, font hay âm thanh ngoài.
+- Khử răng cưa chọn trong code (`_tune_quality`): cửa sổ thấp hơn 1600 điểm ảnh thì vẽ 3D lớn hơn tối đa 2 lần rồi thu lại, màn hình lớn thì dùng MSAA 2x.
 - Giao diện kiểu game casual tươi sáng, KHÔNG dùng phong cách Giấy & Mực. Tên game trong màn hình: "GỠ KẸT XE".
 - Sao mỗi màn tính theo số chỗ bãi trống ít nhất trong màn (≥3 trống: 3 sao, 2: 2 sao, còn lại 1). Mọi màn đều chọn được từ menu, không khoá.
 - Chữ màu -> xe: R cứu hỏa, B CSGT, Y cứu thương, P xe tay ga, O xe côn tay, G xe số. Màu khác dùng xe số sơn màu đó. Không ghi tên hãng xe trong game.

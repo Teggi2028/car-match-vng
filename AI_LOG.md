@@ -16,3 +16,4 @@ Mẫu theo đề bài. Mỗi dòng là một việc có dùng AI. Cột cuối d
 | Đối chiếu đề bài | Claude Code | Lập bảng yêu cầu của đề và việc đã/chưa làm | AI không cập nhật nhật ký này sau mỗi việc, phải nhắc |
 | Giao diện kiểu game | Claude Code | Làm menu chọn màn có sao, HUD (số xe còn lại, cảnh báo bãi sắp đầy), bảng thắng/thua, pháo giấy, âm thanh tạo bằng code | Bỏ phong cách Giấy & Mực, chọn hướng game casual tươi sáng; _(điền thêm sau khi chơi thử)_ |
 | Nền trời, tương phản | Claude Code | Đo màu trên ảnh chụp, tìm ra cảnh bị cháy sáng; giảm ánh sáng, đổi nền thành trời xanh có mây, bàn nằm trên đảo cỏ, mặt đường xám tối | Nền xanh lá quá sáng, giao diện khó nhìn, phải yêu cầu sửa |
+| Làm mượt đồ họa | Claude Code | Bo cạnh nhiều hơn, tăng số mặt bánh xe và khối cầu, bóng đổ nét và mềm hơn; đo tốc độ khung hình để chọn cách khử răng cưa theo cỡ màn hình; gộp khối mỗi xe | Đồ họa còn góc cạnh, phải yêu cầu làm mượt thêm |
