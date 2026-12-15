@@ -1,6 +1,7 @@
 # Chụp ảnh xem trước một model 3D từ nhiều góc, lưu PNG rồi thoát.
 # Cách chạy (cần màn hình, không chạy --headless được):
 #   godot --path . --script tools/preview_model.gd -- <file_model.gd> <thư_mục_lưu>
+# Nhiều model cùng lúc: nối đường dẫn bằng dấu phẩy, model xếp thành lưới 2 cột.
 extends SceneTree
 
 const GOC := {
@@ -45,16 +46,22 @@ func _initialize() -> void:
 	ground.material_override = gm
 	world.add_child(ground)
 
-	var model := Node3D.new()
-	model.set_script(load(model_path))
-	world.add_child(model)
+	var paths := model_path.split(",")
+	var cols := mini(2, paths.size())
+	var rows := ceili(paths.size() / float(cols))
+	for i in paths.size():
+		var model := Node3D.new()
+		model.set_script(load(paths[i].strip_edges()))
+		model.position = Vector3((i % cols - (cols - 1) / 2.0) * 1.0, 0, (i / cols - (rows - 1) / 2.0) * 1.3)
+		world.add_child(model)
+	var xa := 1.0 if paths.size() == 1 else 1.0 + rows * 0.55
 
 	var cam := Camera3D.new()
 	cam.fov = 35
 	world.add_child(cam)
 
 	for ten in GOC:
-		var pos: Vector3 = GOC[ten] * 1.9
+		var pos: Vector3 = GOC[ten] * 1.9 * xa
 		cam.transform = Transform3D(Basis.looking_at(Vector3(0, 0.3, 0) - pos), pos)
 		for i in 6:
 			await process_frame

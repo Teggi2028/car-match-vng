@@ -61,7 +61,39 @@ static func wheel(parent: Node3D, radius: float, width: float, pos: Vector3, tir
 	parent.add_child(hi)
 
 
-# Chữ dán lên thân xe. normal: hướng mặt chữ quay ra (ví dụ Vector3.RIGHT)
+# Trụ bất kỳ, mặc định đứng theo trục Y; xoay bằng rot_deg
+static func cyl(parent: Node3D, radius: float, height: float, pos: Vector3, m: Material, rot_deg := Vector3.ZERO) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
+static func sphere(parent: Node3D, radius: float, pos: Vector3, m: Material, scale := Vector3.ONE) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = scale
+	parent.add_child(mi)
+	return mi
+
+
+# Chữ dán lên thân xe. normal: hướng mặt chữ quay ra (ví dụ Vector3.RIGHT).
+# Chữ dán trên nóc (normal = UP) thì đầu chữ quay về phía đầu xe.
 static func text(parent: Node3D, s: String, pos: Vector3, normal: Vector3, color: Color, px := 0.0022, font_size := 48) -> Label3D:
 	var l := Label3D.new()
 	l.text = s
@@ -71,6 +103,7 @@ static func text(parent: Node3D, s: String, pos: Vector3, normal: Vector3, color
 	l.modulate = color
 	l.double_sided = false
 	l.position = pos
-	l.basis = Basis.looking_at(-normal, Vector3.UP)
+	var up := Vector3.FORWARD if absf(normal.y) > 0.9 else Vector3.UP
+	l.basis = Basis.looking_at(-normal, up)
 	parent.add_child(l)
 	return l
