@@ -8,7 +8,7 @@ Mẫu theo đề bài. Mỗi dòng là một việc có dùng AI. Cột cuối d
 | Tìm hiểu luật 3 game | Claude Code | Tìm nguồn trên mạng về luật Car Match, Block Out!, Maze Out!, so sánh độ khó khi làm | Nguồn ít, phải tự chơi thử để xác nhận luật |
 | Chọn engine | Claude Code | So sánh Godot với Unity theo deadline 72 giờ, đề xuất Godot | _(điền sau)_ |
 | Luật chơi + giao diện | Claude Code | Viết board.gd (luật), main.gd (vẽ, animation, nút chơi lại) | _(điền sau khi review)_ |
-| Thiết kế 5 màn | Claude Code | Viết script Python tạm để thử nhiều cách xếp màu, chọn cách có độ khó đúng mục tiêu | Lần đầu màn 5 quá dễ (chơi tham lam thắng 92%), phải đổi khay còn 4 ô |
+| Thiết kế 5 màn | Claude Code | Viết script Python tạm để thử nhiều cách xếp màu, chọn cách có độ khó đúng mục tiêu; sau đó dựng lại màn 4–5 dạng hẹp và cao (5×8, 6×9) | Lần đầu màn 5 quá dễ (chơi tham lam thắng 92%), phải đổi khay còn 4 ô; màn rộng 7 cột hiển thị nhỏ, phải yêu cầu dựng lại |
 | Solver + test | Claude Code | Viết solver.gd (kiểm tra giải được, đo tỉ lệ thắng) và play_test.gd | _(điền sau khi review)_ |
 | Model xe 3D | Claude Code | Dựng 6 xe Việt Nam (cứu hỏa, CSGT, cứu thương, tay ga, côn tay, xe số) từ khối cơ bản bằng code, viết công cụ chụp ảnh xem trước | _(điền sau)_ |
 | Ráp cảnh 3D vào game | Claude Code | Dựng bàn đường nhựa, bồn cây, bãi giữ xe, camera nghiêng; xe quay đầu chạy vào bãi | Hình khó nhìn, cạnh sắc; xe bay thẳng vào bãi như bị bốc lên, phải yêu cầu làm lại |

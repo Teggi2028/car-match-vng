@@ -31,6 +31,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 
 ## Quyết định
 - Độ khó đo bằng tỉ lệ thắng của người chơi "tham lam" (solver). Màn 5 ~25%, các màn trước ≥90%.
+- Màn rộng tối đa 6 cột (màn hình dọc, chiều ngang là giới hạn); cần thêm ô thì tăng số hàng.
 - Bàn có đường vòng quanh; xe ra mép bàn rồi chạy theo đường vòng, rẽ vào bãi giữ xe phía dưới (không bay thẳng).
 - Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh, model, font hay âm thanh ngoài.
 - Khử răng cưa chọn trong code (`_tune_quality`): cửa sổ thấp hơn 1600 điểm ảnh thì vẽ 3D lớn hơn tối đa 2 lần rồi thu lại, màn hình lớn thì dùng MSAA 2x.

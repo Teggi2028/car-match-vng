@@ -2,11 +2,13 @@
   "name": "Bãi xe đông",
   "holder_size": 5,
   "grid": [
-    "BRGYBP",
-    "BB..RG",
-    "YBY#PR",
-    "RY#GGY",
-    "BP..RP",
-    "RGGPYP"
+    "#PBB#",
+    "G#B#P",
+    "GGGRP",
+    "OP.PG",
+    "R...R",
+    "RRYOB",
+    "G#Y#O",
+    "PBRYB"
   ]
 }

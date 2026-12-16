@@ -38,9 +38,9 @@ func _run() -> void:
 	await _tap(Vector2i(1, 1))
 	_expect(main.board.holder.is_empty(), "xe bị kẹt không chạy")
 
-	# 3. Màn 5 (khay 4 ô): lấy 4 xe khác màu là thua
+	# 3. Màn 5 (khay 4 ô): lấy 4 xe khác màu ở hàng trên cùng là thua
 	main.load_level(5)
-	for p in [Vector2i(1, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(0, 1)]:
+	for p in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)]:
 		await _tap(p)
 	_expect(main.board.is_lost(), "khay đầy thì thua")
 	_expect(main.overlay != null, "hiện bảng thua")
