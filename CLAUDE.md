@@ -7,8 +7,9 @@ Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.git
 ## Thư mục
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
 - `scripts/board.gd` – luật chơi thuần (không vẽ) + hàm `solve`, dùng chung cho game, solver, test.
-- `scripts/main.gd` – menu chọn màn, cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chuyển động, HUD và bảng thắng/thua.
-- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `clouds.gd` (mây nền), `sfx.gd` (âm thanh tạo bằng code), `music.gd` (nhạc nền), `tutorial_anim.gd` (khung hướng dẫn chuyển động), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
+- `scripts/main.gd` – cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chạm xe, chuyển động, HUD.
+- `scripts/route.gd` – hình học đường xe chạy (bo góc, đặt xe theo quãng đường).
+- `scripts/ui/` – `screens.gd` (menu, bảng thắng/thua, cách chơi), `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `clouds.gd` (mây nền), `sfx.gd` (âm thanh tạo bằng code), `music.gd` (nhạc nền), `tutorial_anim.gd` (khung hướng dẫn chuyển động), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
 - `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung; `bake` gộp khối thành ít lưới, màu ghi vào màu đỉnh).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
@@ -19,7 +20,7 @@ Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.git
 - Chạy game: `godot --path .`
 - Xuất bản web và đưa lên GitHub Pages (ghi đè nhánh gh-pages): `bash tools/xuat_web.sh`
 - Chạy solver: `godot --headless --path . --script tools/solver.gd`
-- Chạy test: `godot --headless --path . --script tools/play_test.gd`
+- Chạy test (mất ~2 phút): `godot --headless --path . --script tools/play_test.gd`
 - Đo hiệu năng từng màn (cần màn hình, chỉ để so trước/sau): `godot --path . --script tools/do_hieu_nang.gd`
 - Tạo lại nhạc nền sau khi sửa giai điệu (mất ~10 giây): `godot --headless --path . --script tools/tao_nhac.gd`
 - Xuất âm thanh ra WAV để nghe thử: `godot --headless --path . --script tools/xuat_am_thanh.gd -- docs/am_thanh`
