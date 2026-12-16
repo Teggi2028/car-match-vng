@@ -98,6 +98,11 @@ func _ready() -> void:
 	music = MUSIC.new()
 	music.music_off = Progress.music_off()
 	add_child(music)
+	# Đèn ưu tiên nhấp nháy: chất liệu giữ riêng, không gộp vào màu đỉnh khi bake xe
+	siren_red = K.mat(Color("#FF3322"), true)
+	siren_blue = K.mat(Color("#2A6BFF"), true)
+	siren_red.set_meta("keep", true)
+	siren_blue.set_meta("keep", true)
 	_build_world()
 	column = Control.new()
 	column.size = Vector2(COLUMN_W, 1280)
@@ -132,9 +137,11 @@ func _on_resize() -> void:
 
 ## Khử răng cưa theo cỡ màn hình: cửa sổ nhỏ thì vẽ 3D lớn hơn rồi thu lại (mịn, rẻ hơn MSAA),
 ## màn hình lớn (điện thoại, web toàn màn hình) đã đủ điểm ảnh nên chỉ bật MSAA 2x cho nhẹ.
+## Bản web/điện thoại hay chạy trên GPU yếu nên vẽ lớn tối đa 1,5 lần (khoảng 2,25 lần số điểm ảnh thay vì 4).
 func _tune_quality() -> void:
 	var vp := get_viewport()
-	var scale := clampf(1600.0 / maxf(get_window().size.y, 1.0), 1.0, 2.0)  # theo điểm ảnh thật của cửa sổ
+	var max_scale := 1.5 if OS.has_feature("web") or OS.has_feature("mobile") else 2.0
+	var scale := clampf(1600.0 / maxf(get_window().size.y, 1.0), 1.0, max_scale)  # theo điểm ảnh thật của cửa sổ
 	vp.scaling_3d_scale = scale
 	vp.msaa_3d = Viewport.MSAA_DISABLED if scale >= 1.5 else Viewport.MSAA_2X
 
@@ -292,6 +299,8 @@ func _build_level() -> void:
 	cloud_shadows.clear()
 	level_root = Node3D.new()
 	world.add_child(level_root)
+	var ground := Node3D.new()  # mọi khối đứng yên (đảo, đường, vạch, bồn cây, bãi), cuối hàm gộp thành một lưới
+	level_root.add_child(ground)
 
 	var w := float(board.width)
 	var h := float(board.height)
@@ -305,51 +314,52 @@ func _build_level() -> void:
 	var island_bottom := hz + 1.45
 	var island_d := island_bottom - island_top
 	var island_z := (island_top + island_bottom) / 2.0
-	_block(level_root, Vector3(island_w - 0.2, 0.7, island_d - 0.2), Vector3(0, -0.5, island_z), DAT, 0.3)
-	_block(level_root, Vector3(island_w, 0.16, island_d), Vector3(0, -0.2, island_z), CO, 0.08)
+	_block(ground, Vector3(island_w - 0.2, 0.7, island_d - 0.2), Vector3(0, -0.5, island_z), DAT, 0.3)
+	_block(ground, Vector3(island_w, 0.16, island_d), Vector3(0, -0.2, island_z), CO, 0.08)
 	# Vỉa hè bao ngoài, đường nhựa vòng quanh, mặt bãi đỗ trong lưới
-	_block(level_root, Vector3(outer.x + 0.24, 0.12, outer.y + 0.24), Vector3(0, -0.07, 0), VIA_HE, 0.1)
-	_block(level_root, Vector3(outer.x, 0.04, outer.y), Vector3(0, -0.02, 0), NHUA_DUONG, 0.012)
-	_block(level_root, Vector3(w + 0.06, 0.04, h + 0.06), Vector3(0, -0.015, 0), NEN_O, 0.02)
+	_block(ground, Vector3(outer.x + 0.24, 0.12, outer.y + 0.24), Vector3(0, -0.07, 0), VIA_HE, 0.1)
+	_block(ground, Vector3(outer.x, 0.04, outer.y), Vector3(0, -0.02, 0), NHUA_DUONG, 0.012)
+	_block(ground, Vector3(w + 0.06, 0.04, h + 0.06), Vector3(0, -0.015, 0), NEN_O, 0.02)
 	for x in board.width + 1:
-		_block(level_root, Vector3(0.03, 0.004, h), Vector3(x - w / 2.0, 0.006, 0), VACH_DUONG)
+		_block(ground, Vector3(0.03, 0.004, h), Vector3(x - w / 2.0, 0.006, 0), VACH_DUONG)
 	for y in board.height + 1:
-		_block(level_root, Vector3(w, 0.004, 0.03), Vector3(0, 0.006, y - h / 2.0), VACH_DUONG)
+		_block(ground, Vector3(w, 0.004, 0.03), Vector3(0, 0.006, y - h / 2.0), VACH_DUONG)
 	var lz := h / 2.0 + ROAD / 2.0
 	# Vạch đứt sát mép ngoài đường, chừa giữa đường cho xe chạy
 	var ex := outer.x / 2.0 - 0.12
 	var ez := outer.y / 2.0 - 0.12
 	for z in _dashes(-ez + 0.3, ez - 0.3):
 		for sx in [-1, 1]:
-			_block(level_root, Vector3(0.04, 0.004, 0.22), Vector3(sx * ex, 0.002, z), VACH_GIUA)
+			_block(ground, Vector3(0.04, 0.004, 0.22), Vector3(sx * ex, 0.002, z), VACH_GIUA)
 	for x in _dashes(-ex + 0.3, ex - 0.3):
-		_block(level_root, Vector3(0.22, 0.004, 0.04), Vector3(x, 0.002, -ez), VACH_GIUA)
+		_block(ground, Vector3(0.22, 0.004, 0.04), Vector3(x, 0.002, -ez), VACH_GIUA)
 
 	for y in board.height:
 		for x in board.width:
 			var p := Vector2i(x, y)
 			if board.get_cell(p) == Board.WALL:
-				_planter(_cell_pos(p))
+				_planter(_cell_pos(p), ground)
 			elif board.is_car(p):
 				var car := _make_vehicle(board.get_cell(p))
 				car.position = _cell_pos(p)
 				car.rotation.y = FACE_CAMERA
 				car.scale *= CAR_SCALE
 				level_root.add_child(car)
-				K.bake(car)
+				K.bake(car, board.get_cell(p))
 				car_nodes[p] = car
 
 	# Bãi giữ xe ngay dưới đường vòng, nối liền mặt đường
 	if holder_w > outer.x:
 		# Bãi rộng hơn bàn: nối dài đoạn đường dưới cho xe chạy tới chỗ ngoài cùng
-		_block(level_root, Vector3(holder_w + 0.24, 0.12, ROAD + 0.24), Vector3(0, -0.07, lz), VIA_HE, 0.1)
-		_block(level_root, Vector3(holder_w, 0.04, ROAD), Vector3(0, -0.02, lz), NHUA_DUONG, 0.012)
-	_block(level_root, Vector3(holder_w + 0.24, 0.12, 1.44), Vector3(0, -0.07, hz + 0.05), VIA_HE, 0.1)
-	var pad := _block(level_root, Vector3(holder_w, 0.04, 1.2), Vector3(0, -0.02, hz), NEN_BAI, 0.02)
+		_block(ground, Vector3(holder_w + 0.24, 0.12, ROAD + 0.24), Vector3(0, -0.07, lz), VIA_HE, 0.1)
+		_block(ground, Vector3(holder_w, 0.04, ROAD), Vector3(0, -0.02, lz), NHUA_DUONG, 0.012)
+	_block(ground, Vector3(holder_w + 0.24, 0.12, 1.44), Vector3(0, -0.07, hz + 0.05), VIA_HE, 0.1)
+	var pad := _block(ground, Vector3(holder_w, 0.04, 1.2), Vector3(0, -0.02, hz), NEN_BAI, 0.02)
 	holder_mat = _mat(NEN_BAI).duplicate()  # riêng để đổi màu khi bãi sắp đầy
+	holder_mat.set_meta("keep", true)
 	pad.material_override = holder_mat
 	for i in n + 1:
-		_block(level_root, Vector3(0.035, 0.004, 1.0), Vector3((i - n / 2.0) * SLOT_W, 0.002, hz + 0.05), VACH_BAI)
+		_block(ground, Vector3(0.035, 0.004, 1.0), Vector3((i - n / 2.0) * SLOT_W, 0.002, hz + 0.05), VACH_BAI)
 	var sign_label := Label3D.new()
 	sign_label.text = "BÃI GIỮ XE · %d CHỖ" % n
 	sign_label.font_size = 64
@@ -377,6 +387,7 @@ func _build_level() -> void:
 	level_root.add_child(warn_label)
 
 	_add_cloud_shadows(island_w, island_top, island_bottom)
+	K.bake(ground)
 
 	# Khung camera: góc bàn, góc bãi, kể cả chiều cao xe
 	bounds_points.clear()
@@ -609,9 +620,9 @@ func _dashes(from: float, to: float) -> Array[float]:
 
 
 ## Bồn cây bê tông bo tròn, trên có vài khóm lá.
-func _planter(pos: Vector3) -> void:
-	K.box(level_root, Vector3(0.84, 0.24, 0.84), pos + Vector3(0, 0.12, 0), _mat(BE_TONG), Vector3.ZERO, 0.08)
-	K.box(level_root, Vector3(0.7, 0.02, 0.7), pos + Vector3(0, 0.245, 0), _mat(Color("#5E4A36")), Vector3.ZERO, 0.0)
+func _planter(pos: Vector3, ground: Node3D) -> void:
+	K.box(ground, Vector3(0.84, 0.24, 0.84), pos + Vector3(0, 0.12, 0), _mat(BE_TONG), Vector3.ZERO, 0.08)
+	K.box(ground, Vector3(0.7, 0.02, 0.7), pos + Vector3(0, 0.245, 0), _mat(Color("#5E4A36")), Vector3.ZERO, 0.0)
 	var pivot := Node3D.new()  # gốc lắc nằm ở mặt đất bồn, khóm lá đung đưa quanh đó
 	pivot.position = pos + Vector3(0, 0.25, 0)
 	pivot.set_meta("phase", randf() * TAU)
@@ -634,9 +645,6 @@ func _process(delta: float) -> void:
 		var s := CAR_SCALE * (1.0 + 0.022 * sin(t * 7.0 + ph))
 		car.scale = Vector3(CAR_SCALE, s, CAR_SCALE)
 	# Đèn ưu tiên: đỏ và xanh thay nhau sáng
-	if siren_red == null:
-		siren_red = K.mat(Color("#FF3322"), true)
-		siren_blue = K.mat(Color("#2A6BFF"), true)
 	var on := fmod(t * 2.2, 1.0) < 0.5
 	siren_red.emission_energy_multiplier = 3.2 if on else 0.25
 	siren_blue.emission_energy_multiplier = 0.25 if on else 3.2

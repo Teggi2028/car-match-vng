@@ -181,31 +181,98 @@ static func _bevel_coords(h: float, r: float, steps: int) -> PackedFloat32Array:
 	return out
 
 
-## Gộp mọi khối con cùng chất liệu thành một lưới duy nhất để giảm số lệnh vẽ
-## (mỗi xe từ ~50 khối còn vài lưới). Chữ Label3D giữ nguyên.
-static func bake(root: Node3D) -> void:
-	var groups := {}  # Material -> SurfaceTool
-	var order: Array[Material] = []
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
+## Gộp mọi khối con thành ít lưới nhất để giảm số lệnh vẽ (mỗi xe từ ~50 khối còn 3–5 lớp).
+## Màu từng khối ghi vào màu đỉnh (vertex color) nên nhiều màu dùng chung một chất liệu;
+## chỉ tách theo độ bóng (3 mức) và đèn tự sáng. Chất liệu có meta "keep" (đèn ưu tiên nhấp nháy,
+## mặt bãi đổi màu) giữ nguyên lớp riêng. Chữ Label3D giữ nguyên.
+## cache_key: lưới gộp xong được nhớ theo khóa này, lần sau dựng lại cùng loại xe thì dùng luôn.
+static func bake(root: Node3D, cache_key := "") -> void:
+	var meshes := root.find_children("*", "MeshInstance3D", true, false)
+	var cached: ArrayMesh = _baked.get(cache_key) if cache_key != "" else null
+	if cached == null:
+		cached = _bake_mesh(root, meshes)
+		if cache_key != "":
+			_baked[cache_key] = cached
+	for mi in meshes:
+		mi.get_parent().remove_child(mi)
+		mi.free()
+	var out := MeshInstance3D.new()
+	out.mesh = cached
+	root.add_child(out)
+
+
+static var _baked := {}
+static var _vc_mats := {}
+
+
+## Chất liệu dùng màu đỉnh: bucket = 0/1/2 theo độ bóng, 3 = đèn tự sáng (không chịu bóng tối).
+static func _vc_mat(bucket: int) -> StandardMaterial3D:
+	if _vc_mats.has(bucket):
+		return _vc_mats[bucket]
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = [0.28, 0.55, 0.85, 1.0][bucket]
+	if bucket == 3:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_vc_mats[bucket] = m
+	return m
+
+
+static func _bucket_of(m: Material) -> Variant:
+	if m.has_meta("keep") or not m is StandardMaterial3D:
+		return m
+	var sm := m as StandardMaterial3D
+	if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.albedo_texture != null:
+		return m
+	if sm.emission_enabled:
+		return 3
+	return 0 if sm.roughness < 0.4 else (1 if sm.roughness < 0.7 else 2)
+
+
+static func _bake_mesh(root: Node3D, meshes: Array[Node]) -> ArrayMesh:
+	var groups := {}  # bucket (int) hoặc Material -> [verts, normals, colors, indices]
+	var order: Array = []
+	for mi: MeshInstance3D in meshes:
 		var m: Material = mi.material_override
 		var xf: Transform3D = mi.transform
 		var n: Node = mi.get_parent()
 		while n != root:
 			xf = n.transform * xf
 			n = n.get_parent()
-		if not groups.has(m):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			groups[m] = st
-			order.append(m)
-		for i in mi.mesh.get_surface_count():
-			groups[m].append_from(mi.mesh, i, xf)
-		mi.get_parent().remove_child(mi)
-		mi.free()
+		var key: Variant = _bucket_of(m)
+		if not groups.has(key):
+			groups[key] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+			order.append(key)
+		var g: Array = groups[key]
+		var color: Color = (m as StandardMaterial3D).albedo_color if m is StandardMaterial3D else Color.WHITE
+		var nbasis := xf.basis.inverse().transposed()
+		for s in mi.mesh.get_surface_count():
+			var arr := mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var nr: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			var base: int = g[0].size()
+			for k in v.size():
+				g[0].append(xf * v[k])
+				g[1].append((nbasis * nr[k]).normalized())
+				g[2].append(color)
+			if idx.is_empty():
+				for k in v.size():
+					g[3].append(base + k)
+			else:
+				for k in idx:
+					g[3].append(base + k)
 	var mesh := ArrayMesh.new()
-	for m in order:
-		groups[m].commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
-	var out := MeshInstance3D.new()
-	out.mesh = mesh
-	root.add_child(out)
+	for key in order:
+		var g: Array = groups[key]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = g[0]
+		arrays[Mesh.ARRAY_NORMAL] = g[1]
+		arrays[Mesh.ARRAY_COLOR] = g[2]
+		arrays[Mesh.ARRAY_INDEX] = g[3]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var mat: Material = _vc_mat(key) if key is int else key
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+	return mesh
