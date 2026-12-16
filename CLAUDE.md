@@ -13,6 +13,7 @@ Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.git
 - `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung; `bake` gộp khối thành ít lưới, màu ghi vào màu đỉnh).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
+- `docs/sinh_man.md` – kế hoạch công cụ tự sinh màn + quy trình khi được nhờ làm màn mới (màn 6…). Làm màn mới thì đọc file này trước.
 - `AI_LOG.md` – nhật ký dùng AI (bắt buộc nộp, tối đa 15 dòng). Làm xong mỗi việc có dùng AI thì thêm dòng ngay.
 
 ## Lệnh
