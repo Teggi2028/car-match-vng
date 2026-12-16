@@ -39,6 +39,7 @@ Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.git
 - Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh, model, font hay âm thanh ngoài. Riêng nhạc nền tạo bằng code nhưng quá chậm để dựng lúc chạy, nên lưu sẵn ra `audio/nhac_nen.wav`.
 - Khử răng cưa chọn trong code (`_tune_quality`): cửa sổ thấp hơn 1600 điểm ảnh thì vẽ 3D lớn hơn tối đa 2 lần rồi thu lại, màn hình lớn thì dùng MSAA 2x.
 - Giao diện kiểu game casual tươi sáng, KHÔNG dùng phong cách Giấy & Mực. Tên game trong màn hình: "GỠ KẸT XE".
+- Cảnh luôn có chuyển động nhẹ (`_process` trong main.gd): xe rung như nổ máy, đèn ưu tiên (màu riêng #FF3322 và #2A6BFF) nhấp nháy, cây đung đưa, bóng mây trôi.
 - Vào màn 1 từ menu thì hiện bảng "Cách chơi" (2 khung chuyển động: chạm xe chạy vào bãi; 3 xe cùng loại biến mất). Chơi lại không hiện.
 - Sao mỗi màn tính theo số chỗ bãi trống ít nhất trong màn (≥3 trống: 3 sao, 2: 2 sao, còn lại 1). Mọi màn đều chọn được từ menu, không khoá.
 - Chữ màu -> xe: R cứu hỏa, B CSGT, Y cứu thương, P xe tay ga, O xe côn tay, G xe số. Màu khác dùng xe số sơn màu đó. Không ghi tên hãng xe trong game.

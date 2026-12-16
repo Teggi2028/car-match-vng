@@ -16,8 +16,8 @@ func _ready() -> void:
 		_players.append(p)
 	_streams["click"] = _tone([[900, 0.04]], "sine", 0.35)
 	_streams["tap"] = _sweep(380, 720, 0.09, "square", 0.18)
-	_streams["drive"] = _engine(0.32)
-	_streams["park"] = _tone([[520, 0.05], [780, 0.07]], "sine", 0.3)
+	_streams["drive"] = _soft(_engine(0.32))
+	_streams["park"] = _tone([[520, 0.05], [780, 0.07]], "sine", 0.18)
 	_streams["match"] = _tone([[784, 0.07], [988, 0.07], [1319, 0.16]], "sine", 0.4)
 	_streams["blocked"] = _tone([[140, 0.07], [110, 0.09]], "square", 0.16)
 	_streams["warn"] = _tone([[660, 0.06], [0, 0.04], [660, 0.06]], "square", 0.12)
@@ -25,12 +25,13 @@ func _ready() -> void:
 	_streams["win"] = _tone([[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.28]], "sine", 0.4)
 	_streams["lose"] = _tone([[392, 0.16], [330, 0.16], [262, 0.34]], "triangle", 0.4)
 	# Tiếng riêng khi chạm từng loại xe
-	_streams["xe_cuu_hoa"] = _siren(620, 980, 1.5, 0.42, "square", 0.13)        # còi hú lên xuống
-	_streams["xe_cuu_thuong"] = _tone([[960, 0.11], [770, 0.11], [960, 0.11], [770, 0.11]], "triangle", 0.3)  # bíu bo
-	_streams["xe_csgt"] = _whistle(0.3)                                          # còi tuýt có rung
-	_streams["xe_tay_ga"] = _horn([[0.07, 0.05], [0.09, 0.0]], [520, 655], 0.2)  # bíp bíp
-	_streams["xe_con_tay"] = _rev(0.38)                                          # rồ ga brừm
-	_streams["xe_so"] = _horn([[0.14, 0.0]], [415, 523], 0.2)                    # bim một tiếng
+	# Sóng tam giác/sin, âm lượng thấp, có lọc bớt tiếng rít cho êm tai
+	_streams["xe_cuu_hoa"] = _soft(_siren(560, 820, 1.0, 0.3, "triangle", 0.12))  # còi hú lên xuống
+	_streams["xe_cuu_thuong"] = _tone([[880, 0.08], [700, 0.08], [880, 0.08], [700, 0.1]], "sine", 0.16)  # bíu bo
+	_streams["xe_csgt"] = _whistle(0.2)                                          # còi tuýt có rung
+	_streams["xe_tay_ga"] = _soft(_horn([[0.06, 0.05], [0.07, 0.0]], [520, 655], 0.11))  # bíp bíp
+	_streams["xe_con_tay"] = _soft(_rev(0.3))                                    # rồ ga brừm
+	_streams["xe_so"] = _soft(_horn([[0.1, 0.0]], [415, 523], 0.11))             # bim một tiếng
 	_streams["match2"] = _tone([[880, 0.07], [1109, 0.07], [1319, 0.07], [1760, 0.16]], "sine", 0.4)
 	_streams["match3"] = _tone([[988, 0.06], [1245, 0.06], [1480, 0.06], [1976, 0.2]], "sine", 0.4)
 
@@ -94,7 +95,7 @@ func _engine(dur: float) -> AudioStreamWAV:
 		noise = lerpf(noise, rng.randf_range(-1, 1), 0.2)
 		var saw := fmod(phase, 1.0) * 2.0 - 1.0
 		var env := minf(1.0, t * 12.0) * pow(1.0 - t, 1.2)
-		data.append((saw * 0.6 + noise * 0.4) * env * 0.22)
+		data.append((saw * 0.7 + noise * 0.15) * env * 0.12)
 	return _to_wav(data)
 
 
@@ -133,10 +134,10 @@ func _whistle(dur: float) -> AudioStreamWAV:
 	rng.seed = 3
 	for i in count:
 		var t := float(i) / count
-		var f := 2700.0 + 220.0 * sin(t * dur * 38.0 * TAU)
+		var f := 2100.0 + 150.0 * sin(t * dur * 38.0 * TAU)
 		phase += f / RATE
 		var env := minf(1.0, t * 20.0) * minf(1.0, (1.0 - t) * 6.0)
-		data.append((sin(phase * TAU) * 0.85 + rng.randf_range(-1, 1) * 0.08) * env * 0.28)
+		data.append((sin(phase * TAU) * 0.92 + rng.randf_range(-1, 1) * 0.03) * env * 0.13)
 	return _to_wav(data)
 
 
@@ -149,7 +150,7 @@ func _horn(beeps: Array, freqs: Array, vol: float) -> AudioStreamWAV:
 			var t := float(i) / count
 			var v := 0.0
 			for f in freqs:
-				v += _wave("square", f * i / float(RATE)) / freqs.size()
+				v += _wave("triangle", f * i / float(RATE)) / freqs.size()
 			data.append(v * minf(1.0, t * 40.0) * minf(1.0, (1.0 - t) * 15.0) * vol)
 		for i in int(b[1] * RATE):
 			data.append(0.0)
@@ -167,5 +168,18 @@ func _rev(dur: float) -> AudioStreamWAV:
 		phase += f / RATE
 		var saw := fmod(phase, 1.0) * 2.0 - 1.0
 		var pulse := 0.6 + 0.4 * sin(phase * TAU * 0.5)
-		data.append(saw * pulse * minf(1.0, t * 15.0) * pow(1.0 - t, 0.8) * 0.3)
+		data.append(saw * pulse * minf(1.0, t * 15.0) * pow(1.0 - t, 0.8) * 0.16)
 	return _to_wav(data)
+
+
+## Lọc thông thấp một cực: cắt bớt tần số cao (tiếng rè, rít) để âm êm hơn.
+func _soft(w: AudioStreamWAV, cutoff := 1800.0) -> AudioStreamWAV:
+	var a := 1.0 - exp(-TAU * cutoff / RATE)
+	var y := 0.0
+	var out := PackedByteArray()
+	out.resize(w.data.size())
+	for i in range(0, w.data.size(), 2):
+		y += (w.data.decode_s16(i) - y) * a
+		out.encode_s16(i, int(y))
+	w.data = out
+	return w

@@ -12,6 +12,7 @@ const LOP := Color("#1E1E1E")
 const DEN_PHA := Color("#FFE9A8")
 const DEN_DO := Color("#FF2A1F")
 const DEN_XANH := Color("#2A6BFF")
+const DEN_UT_DO := Color("#FF3322")  # đèn ưu tiên trên nóc, nhấp nháy (main.gd)
 
 
 func _ready() -> void:
@@ -59,5 +60,5 @@ func _ready() -> void:
 
 	# Đèn ưu tiên trên nóc cabin
 	K.box(self, Vector3(0.3, 0.02, 0.06), Vector3(0, 0.51, -0.42), xam)
-	K.box(self, Vector3(0.13, 0.045, 0.05), Vector3(-0.075, 0.54, -0.42), K.mat(DEN_DO, true))
+	K.box(self, Vector3(0.13, 0.045, 0.05), Vector3(-0.075, 0.54, -0.42), K.mat(DEN_UT_DO, true))
 	K.box(self, Vector3(0.13, 0.045, 0.05), Vector3(0.075, 0.54, -0.42), K.mat(DEN_XANH, true))

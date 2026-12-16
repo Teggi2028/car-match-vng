@@ -13,6 +13,7 @@ const BAC := Color("#B8B8B8")
 const DEN_PHA := Color("#FFE9A8")
 const DEN_DO := Color("#FF2A1F")
 const DEN_XANH := Color("#2A6BFF")
+const DEN_UT_DO := Color("#FF3322")  # đèn ưu tiên trên nóc, nhấp nháy (main.gd)
 
 
 func _ready() -> void:
@@ -67,5 +68,5 @@ func _ready() -> void:
 
 	# Đèn ưu tiên trên nóc: nửa đỏ, nửa xanh
 	K.box(self, Vector3(0.36, 0.02, 0.07), Vector3(0, 0.59, -0.09), xam)
-	K.box(self, Vector3(0.16, 0.05, 0.06), Vector3(-0.09, 0.625, -0.09), K.mat(DEN_DO, true))
+	K.box(self, Vector3(0.16, 0.05, 0.06), Vector3(-0.09, 0.625, -0.09), K.mat(DEN_UT_DO, true))
 	K.box(self, Vector3(0.16, 0.05, 0.06), Vector3(0.09, 0.625, -0.09), K.mat(DEN_XANH, true))

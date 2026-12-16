@@ -13,6 +13,7 @@ const LOP := Color("#1E1E1E")
 const DEN_PHA := Color("#FFE9A8")
 const DEN_DO := Color("#FF2A1F")
 const DEN_XANH := Color("#2A6BFF")
+const DEN_UT_DO := Color("#FF3322")  # đèn ưu tiên trên nóc, nhấp nháy (main.gd)
 
 
 func _ready() -> void:
@@ -47,6 +48,6 @@ func _ready() -> void:
 
 	# Đèn ưu tiên dài trên mui và số 113
 	K.box(self, Vector3(0.38, 0.02, 0.08), Vector3(0, 0.46, -0.03), xam)
-	K.box(self, Vector3(0.17, 0.05, 0.07), Vector3(-0.095, 0.495, -0.03), K.mat(DEN_DO, true))
+	K.box(self, Vector3(0.17, 0.05, 0.07), Vector3(-0.095, 0.495, -0.03), K.mat(DEN_UT_DO, true))
 	K.box(self, Vector3(0.17, 0.05, 0.07), Vector3(0.095, 0.495, -0.03), K.mat(DEN_XANH, true))
 	K.text(self, "113", Vector3(0, 0.452, 0.13), Vector3.UP, XANH, 0.0018)

@@ -76,6 +76,11 @@ var max_fill := 0  # số chỗ bãi bị chiếm nhiều nhất trong màn, dù
 var holder_mat: StandardMaterial3D
 var warn_label: Label3D
 var warn_tween: Tween
+var bushes: Array[Node3D] = []  # khóm lá trong bồn cây, đung đưa nhẹ
+var cloud_shadows: Array[MeshInstance3D] = []
+var siren_red: StandardMaterial3D
+var siren_blue: StandardMaterial3D
+var anim_time := 0.0
 var combo := 0  # số lần ghép liên tiếp, tiếng ghép cao dần
 var last_match_ms := -10000
 
@@ -283,6 +288,8 @@ func _build_level() -> void:
 		level_root.queue_free()
 	car_nodes.clear()
 	holder_nodes.clear()
+	bushes.clear()
+	cloud_shadows.clear()
 	level_root = Node3D.new()
 	world.add_child(level_root)
 
@@ -368,6 +375,8 @@ func _build_level() -> void:
 	warn_label.position = Vector3(0, 0.9, hz)
 	warn_label.visible = false
 	level_root.add_child(warn_label)
+
+	_add_cloud_shadows(island_w, island_top, island_bottom)
 
 	# Khung camera: góc bàn, góc bãi, kể cả chiều cao xe
 	bounds_points.clear()
@@ -461,8 +470,7 @@ func _drive_to_holder(p: Vector2i, dir: Vector2i, car: Node3D) -> void:
 	car_nodes.erase(p)
 	holder_nodes.insert(result.insert_at, car)
 	max_fill = maxi(max_fill, board.holder.size() + result.cleared.size() - (1 if result.cleared.size() > 0 else 0))
-	sfx.play(_tap_sound(color_key), randf_range(0.93, 1.08))
-	sfx.play("drive", randf_range(0.9, 1.1))
+	sfx.play(_tap_sound(color_key), randf_range(0.95, 1.06))  # chỉ một tiếng mỗi lần chạm, không chồng tiếng máy
 	_update_hud()
 	# Nhún nhẹ như rồ ga trước khi chạy
 	var base_scale := car.scale
@@ -604,9 +612,73 @@ func _dashes(from: float, to: float) -> Array[float]:
 func _planter(pos: Vector3) -> void:
 	K.box(level_root, Vector3(0.84, 0.24, 0.84), pos + Vector3(0, 0.12, 0), _mat(BE_TONG), Vector3.ZERO, 0.08)
 	K.box(level_root, Vector3(0.7, 0.02, 0.7), pos + Vector3(0, 0.245, 0), _mat(Color("#5E4A36")), Vector3.ZERO, 0.0)
+	var pivot := Node3D.new()  # gốc lắc nằm ở mặt đất bồn, khóm lá đung đưa quanh đó
+	pivot.position = pos + Vector3(0, 0.25, 0)
+	pivot.set_meta("phase", randf() * TAU)
+	level_root.add_child(pivot)
+	bushes.append(pivot)
 	for b in [[Vector3(-0.12, 0.36, 0.06), 0.22, LA_CAY], [Vector3(0.13, 0.35, -0.08), 0.19, LA_CAY],
 			[Vector3(0.05, 0.44, 0.08), 0.17, LA_CAY_SANG], [Vector3(-0.06, 0.42, -0.13), 0.14, LA_CAY_SANG]]:
-		K.sphere(level_root, b[1], pos + b[0], _mat(b[2]), Vector3(1, 0.85, 1))
+		K.sphere(pivot, b[1], b[0] - Vector3(0, 0.25, 0), _mat(b[2]), Vector3(1, 0.85, 1))
+
+
+## Cảnh không bao giờ đứng yên: xe nổ máy rung nhẹ, đèn ưu tiên nhấp nháy, cây đung đưa, bóng mây trôi.
+func _process(delta: float) -> void:
+	if level_root == null or not world.visible:
+		return
+	anim_time += delta
+	var t := anim_time
+	# Xe trên bàn: "thở" nhẹ như đang nổ máy, mỗi xe lệch nhịp một chút
+	for car in car_nodes.values():
+		var ph := float(car.get_instance_id() % 97) * 0.37
+		var s := CAR_SCALE * (1.0 + 0.022 * sin(t * 7.0 + ph))
+		car.scale = Vector3(CAR_SCALE, s, CAR_SCALE)
+	# Đèn ưu tiên: đỏ và xanh thay nhau sáng
+	if siren_red == null:
+		siren_red = K.mat(Color("#FF3322"), true)
+		siren_blue = K.mat(Color("#2A6BFF"), true)
+	var on := fmod(t * 2.2, 1.0) < 0.5
+	siren_red.emission_energy_multiplier = 3.2 if on else 0.25
+	siren_blue.emission_energy_multiplier = 0.25 if on else 3.2
+	# Cây đung đưa theo gió
+	for b in bushes:
+		var ph: float = b.get_meta("phase")
+		b.rotation = Vector3(0.05 * sin(t * 1.3 + ph), 0, 0.07 * sin(t * 1.7 + ph * 1.3))
+	# Bóng mây trôi chậm qua bàn rồi quay lại từ mép trái
+	for c in cloud_shadows:
+		c.position.x += delta * c.get_meta("speed")
+		if c.position.x > c.get_meta("max_x"):
+			c.position.x = -c.get_meta("max_x")
+
+
+## Vài mảng bóng mây mờ trôi ngang mặt bàn (vệt tối tròn, mép mềm).
+func _add_cloud_shadows(w: float, top: float, bottom: float) -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.05, 0.1, 0.2, 0.16))
+	g.set_color(1, Color(0.05, 0.1, 0.2, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = tex
+	m.no_depth_test = false
+	for i in 2:
+		var mi := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(4.5, 3.0) * (1.0 + i * 0.3)
+		mi.mesh = plane
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var max_x := w / 2.0 + 3.0
+		mi.position = Vector3(lerpf(-max_x, max_x, 0.25 + i * 0.5), 0.03, lerpf(top, bottom, 0.3 + i * 0.4))
+		mi.set_meta("speed", 0.35 + i * 0.15)
+		mi.set_meta("max_x", max_x)
+		level_root.add_child(mi)
+		cloud_shadows.append(mi)
 
 
 ## Tiếng khi chạm xe: mỗi loại một tiếng (còi hú, bíu bo, tuýt còi, bíp bíp, rồ ga).
