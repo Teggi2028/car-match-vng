@@ -13,7 +13,7 @@ Bài về nhà VNGGames Launchpad (Builder), mã LA-316252.
 
 Car Match.
 
-> _(Viết lý do của bạn: vì sao chọn game này thay vì Block Out! hay Maze Out!, sau khi chơi thử thấy gì.)_
+Car Match có hai lớp suy nghĩ: chọn thứ tự để xe có đường ra, và giữ bãi chờ không bị đầy. Lớp thứ hai cho mình một "nút vặn" độ khó rõ ràng (số ô bãi), đo được bằng solver. Maze Out! chỉ có lớp thứ nhất, Block Out! thiên về di chuyển khối, nên mình thấy Car Match hợp nhất để làm 5 màn khó dần trong 72 giờ.
 
 ## 2. Bạn làm được gì, chưa làm được gì?
 
