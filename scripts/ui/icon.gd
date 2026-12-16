@@ -1,4 +1,4 @@
-# Icon vẽ bằng code (không dùng file ảnh). kind: home, restart, star, lock, check, sound_on, sound_off, play, car.
+# Icon vẽ bằng code (không dùng file ảnh). kind: home, restart, star, lock, check, sound_on, sound_off, music_on, music_off, play, car.
 # Vẽ trong ô vuông lớn nhất nằm giữa control.
 extends Control
 
@@ -58,6 +58,16 @@ func _shape(c: Vector2, s: float, col: Color, w: float) -> void:
 			else:
 				draw_line(c + Vector2(0.35, -0.35) * u, c + Vector2(0.95, 0.35) * u, col, w * 0.9)
 				draw_line(c + Vector2(0.35, 0.35) * u, c + Vector2(0.95, -0.35) * u, col, w * 0.9)
+		"music_on", "music_off":
+			# Nốt nhạc đôi
+			draw_circle(c + Vector2(-0.45, 0.55) * u, 0.26 * u, col)
+			draw_circle(c + Vector2(0.55, 0.4) * u, 0.26 * u, col)
+			draw_line(c + Vector2(-0.22, 0.55) * u, c + Vector2(-0.22, -0.7) * u, col, w * 0.8)
+			draw_line(c + Vector2(0.78, 0.4) * u, c + Vector2(0.78, -0.85) * u, col, w * 0.8)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-0.26, -0.7) * u, c + Vector2(0.82, -0.85) * u,
+					c + Vector2(0.82, -0.6) * u, c + Vector2(-0.26, -0.45) * u]), col)
+			if kind == "music_off":
+				draw_line(c + Vector2(-0.9, -0.9) * u, c + Vector2(0.9, 0.9) * u, Color(0.85, 0.2, 0.15), w * 0.9)
 		"car":
 			draw_rect(Rect2(c + Vector2(-0.95, -0.1) * u, Vector2(1.9, 0.6) * u), col)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-0.55, -0.1) * u, c + Vector2(-0.3, -0.6) * u,

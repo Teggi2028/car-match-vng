@@ -31,3 +31,12 @@ static func muted() -> bool:
 static func set_muted(value: bool) -> void:
 	_load().set_value("cai_dat", "tat_tieng", value)
 	_cfg.save(path)
+
+
+static func music_off() -> bool:
+	return bool(_load().get_value("cai_dat", "tat_nhac", false))
+
+
+static func set_music_off(value: bool) -> void:
+	_load().set_value("cai_dat", "tat_nhac", value)
+	_cfg.save(path)

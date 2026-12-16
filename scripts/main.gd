@@ -10,6 +10,7 @@ const UI := preload("res://scripts/ui/ui_kit.gd")
 const SFX := preload("res://scripts/ui/sfx.gd")
 const Progress := preload("res://scripts/ui/progress.gd")
 const CLOUDS := preload("res://scripts/ui/clouds.gd")
+const MUSIC := preload("res://scripts/ui/music.gd")
 const GAME_TITLE := "GỠ KẸT XE"
 
 # Màu cảnh 3D
@@ -68,6 +69,7 @@ var cars_label: Label
 var overlay: Control
 var menu: Control
 var sfx: Node
+var music: AudioStreamPlayer
 var total_cars := 0
 var max_fill := 0  # số chỗ bãi bị chiếm nhiều nhất trong màn, dùng tính sao
 var holder_mat: StandardMaterial3D
@@ -87,6 +89,9 @@ func _ready() -> void:
 	sfx = SFX.new()
 	sfx.muted = Progress.muted()
 	add_child(sfx)
+	music = MUSIC.new()
+	music.music_off = Progress.music_off()
+	add_child(music)
 	_build_world()
 	column = Control.new()
 	column.size = Vector2(COLUMN_W, 1280)
@@ -964,6 +969,16 @@ func show_menu() -> void:
 		sfx.play("click")
 		sound.get_child(0).kind = "sound_off" if sfx.muted else "sound_on")
 	menu.add_child(sound)
+
+	var tune := UI.button("", "trang", 30, "music_off" if music.music_off else "music_on")
+	tune.position = Vector2(get_viewport_rect().size.x - 236, 28)
+	tune.size = Vector2(96, 96)
+	tune.pressed.connect(func():
+		music.music_off = not music.music_off
+		Progress.set_music_off(music.music_off)
+		sfx.play("click")
+		tune.get_child(0).kind = "music_off" if music.music_off else "music_on")
+	menu.add_child(tune)
 
 	# Tiêu đề nhún nhẹ liên tục
 	await get_tree().process_frame

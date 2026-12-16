@@ -7,7 +7,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
 - `scripts/board.gd` – luật chơi thuần (không vẽ) + hàm `solve`, dùng chung cho game, solver, test.
 - `scripts/main.gd` – menu chọn màn, cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chuyển động, HUD và bảng thắng/thua.
-- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `clouds.gd` (mây nền), `sfx.gd` (âm thanh tạo bằng code), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
+- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `clouds.gd` (mây nền), `sfx.gd` (âm thanh tạo bằng code), `music.gd` (nhạc nền), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
 - `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
@@ -18,6 +18,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Chạy game: `godot --path .`
 - Chạy solver: `godot --headless --path . --script tools/solver.gd`
 - Chạy test: `godot --headless --path . --script tools/play_test.gd`
+- Tạo lại nhạc nền sau khi sửa giai điệu (mất ~10 giây): `godot --headless --path . --script tools/tao_nhac.gd`
 - Xuất âm thanh ra WAV để nghe thử: `godot --headless --path . --script tools/xuat_am_thanh.gd -- docs/am_thanh`
 - Chụp ảnh màn chơi (cần màn hình): `godot --path . --script tools/chup_game.gd -- <màn> <file.png> [số_lần_chạm] [giây_chờ]`
 - Chụp ảnh model (cần màn hình): `godot --path . --script tools/preview_model.gd -- res://scripts/models/xe_cuu_thuong.gd docs/preview` (nhiều model: nối bằng dấu phẩy)
@@ -33,7 +34,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Độ khó đo bằng tỉ lệ thắng của người chơi "tham lam" (solver). Màn 5 ~25%, các màn trước ≥90%.
 - Màn rộng tối đa 6 cột (màn hình dọc, chiều ngang là giới hạn); cần thêm ô thì tăng số hàng.
 - Bàn có đường vòng quanh; xe ra mép bàn rồi chạy theo đường vòng, rẽ vào bãi giữ xe phía dưới (không bay thẳng).
-- Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh, model, font hay âm thanh ngoài.
+- Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh, model, font hay âm thanh ngoài. Riêng nhạc nền tạo bằng code nhưng quá chậm để dựng lúc chạy, nên lưu sẵn ra `audio/nhac_nen.wav`.
 - Khử răng cưa chọn trong code (`_tune_quality`): cửa sổ thấp hơn 1600 điểm ảnh thì vẽ 3D lớn hơn tối đa 2 lần rồi thu lại, màn hình lớn thì dùng MSAA 2x.
 - Giao diện kiểu game casual tươi sáng, KHÔNG dùng phong cách Giấy & Mực. Tên game trong màn hình: "GỠ KẸT XE".
 - Sao mỗi màn tính theo số chỗ bãi trống ít nhất trong màn (≥3 trống: 3 sao, 2: 2 sao, còn lại 1). Mọi màn đều chọn được từ menu, không khoá.
