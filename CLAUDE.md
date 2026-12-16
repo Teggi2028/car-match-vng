@@ -2,6 +2,7 @@
 
 Dựng lại cơ chế chính của Car Match (Grand Games) bằng Godot 4.7, 5 màn khó dần.
 Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
+Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.github.io/car-match-vng/
 
 ## Thư mục
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
@@ -16,6 +17,7 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 ## Lệnh
 - Mở editor: `godot -e --path .`
 - Chạy game: `godot --path .`
+- Xuất bản web và đưa lên GitHub Pages (ghi đè nhánh gh-pages): `bash tools/xuat_web.sh`
 - Chạy solver: `godot --headless --path . --script tools/solver.gd`
 - Chạy test: `godot --headless --path . --script tools/play_test.gd`
 - Tạo lại nhạc nền sau khi sửa giai điệu (mất ~10 giây): `godot --headless --path . --script tools/tao_nhac.gd`
