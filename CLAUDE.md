@@ -28,7 +28,7 @@ Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.git
 - Chụp ảnh màn chơi (cần màn hình): `godot --path . --script tools/chup_game.gd -- <màn> <file.png> [số_lần_chạm] [giây_chờ]`
 - Chụp ảnh model (cần màn hình): `godot --path . --script tools/preview_model.gd -- res://scripts/models/xe_cuu_thuong.gd docs/preview` (nhiều model: nối bằng dấu phẩy)
 
-## Luật đã chốt (giả định, cần chơi game gốc để xác nhận)
+## Luật đã chốt (đã chơi game gốc đối chiếu, khớp)
 - Lưới ô vuông, mỗi xe chiếm 1 ô. `.` ô trống, `#` tường, chữ cái = màu xe.
 - Chạm xe được khi có đường thẳng trống từ xe ra mép bàn ở ít nhất 1 hướng.
 - Xe chạy vào khay chờ (`holder_size` ô). Đủ 3 xe cùng màu trong khay thì biến mất.

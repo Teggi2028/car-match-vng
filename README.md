@@ -24,12 +24,12 @@ Car Match.
 - Test tự động (`tools/play_test.gd`) chơi hết 5 màn, kiểm tra thắng/thua.
 - Đồ họa 3D với 6 loại xe Việt Nam, âm thanh và nhạc nền đều tạo bằng code, không dùng tài nguyên ngoài.
 - Menu chọn màn có sao, bảng "Cách chơi" có hình chuyển động ở màn 1.
+- Luật tìm hiểu từ nguồn trên mạng, sau đó chơi game gốc để đối chiếu: luật cơ bản khớp.
 
 **Chưa làm được**
-- Luật chơi được tự suy ra từ nguồn trên mạng. _(Ghi rõ bạn đã chơi game gốc để đối chiếu chưa, khác ở điểm nào.)_
 - Chưa có công cụ hỗ trợ như hoàn tác hay gợi ý nước đi.
-- Màn được thiết kế bằng tay rồi đo bằng solver, chưa có công cụ tự sinh màn.
-- _(Thêm điểm yếu bạn thấy khi chơi thử.)_
+- Chỉ có 5 màn, thiết kế bằng tay rồi đo bằng solver; chưa có công cụ tự sinh màn.
+- Chưa cho người khác chơi thử để chỉnh màn. Độ khó hiện chỉ đo bằng người chơi giả lập trong solver.
 
 ## 3. Màn 5 khó hơn màn 1 ở chỗ nào? Bạn tăng độ khó bằng cách nào?
 
@@ -50,7 +50,12 @@ Cách tăng độ khó là giảm số ô bãi, thêm tường, thêm màu và x
 
 ## 4. Nếu có thêm 1 tuần, bạn làm gì trước tiên?
 
-> _(Viết kế hoạch của bạn, càng cụ thể càng tốt. Ví dụ hướng có thể chọn: chơi game gốc kỹ để chỉnh luật; thêm hoàn tác và gợi ý; công cụ tự sinh màn theo độ khó mục tiêu; cho vài người chơi thử rồi chỉnh màn.)_
+Thêm cơ chế mới để các màn sau có cái mới mà không chỉ to hơn:
+- Xe bị che: chỉ lộ màu khi xe bên cạnh rời đi, người chơi phải đoán và tính trước.
+- Xe chiếm nhiều ô (xe buýt, xe tải), cần nhiều chỗ trống hơn mới ra được.
+- Trợ giúp hoàn tác 1 bước, để người chơi mới bớt nản ở màn khó.
+
+Mỗi cơ chế bật bằng một trường trong file JSON của màn, solver và test được cập nhật theo để vẫn đo được độ khó.
 
 ## Tài nguyên
 
