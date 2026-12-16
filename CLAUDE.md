@@ -38,4 +38,4 @@ Hạn nộp: 17:00 18/12/2026. Mã bài: LA-316252_Builder.
 - Giao diện kiểu game casual tươi sáng, KHÔNG dùng phong cách Giấy & Mực. Tên game trong màn hình: "GỠ KẸT XE".
 - Sao mỗi màn tính theo số chỗ bãi trống ít nhất trong màn (≥3 trống: 3 sao, 2: 2 sao, còn lại 1). Mọi màn đều chọn được từ menu, không khoá.
 - Chữ màu -> xe: R cứu hỏa, B CSGT, Y cứu thương, P xe tay ga, O xe côn tay, G xe số. Màu khác dùng xe số sơn màu đó. Không ghi tên hãng xe trong game.
-- Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io.
+- Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io. Cấu hình ở `export_presets.cfg` (preset "Web", ra `build/web/`, có kèm `levels/*.json`).
