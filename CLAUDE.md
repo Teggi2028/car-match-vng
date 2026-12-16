@@ -8,7 +8,7 @@ Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.git
 - `levels/level_XX.json` – dữ liệu từng màn. Game tự nạp level_01, 02… đến khi hết file. Thêm màn = thêm file, không sửa code.
 - `scripts/board.gd` – luật chơi thuần (không vẽ) + hàm `solve`, dùng chung cho game, solver, test.
 - `scripts/main.gd` – menu chọn màn, cảnh 3D (bàn, bãi giữ xe, camera chiếu thẳng), chuyển động, HUD và bảng thắng/thua.
-- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `clouds.gd` (mây nền), `sfx.gd` (âm thanh tạo bằng code), `music.gd` (nhạc nền), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
+- `scripts/ui/` – `ui_kit.gd` (màu, nút dày, chữ viền), `icon.gd` (icon vẽ bằng code), `clouds.gd` (mây nền), `sfx.gd` (âm thanh tạo bằng code), `music.gd` (nhạc nền), `tutorial_anim.gd` (khung hướng dẫn chuyển động), `progress.gd` (lưu sao, tắt tiếng vào user://progress.cfg).
 - `scripts/models/` – model xe 3D dựng từ khối cơ bản bằng code (`model_kit.gd` = hàm dựng chung).
 - `tools/solver.gd` – kiểm tra màn giải được, đo tỉ lệ thắng khi chơi ngẫu nhiên/tham lam.
 - `tools/play_test.gd` – test tự động: chơi hết các màn, kiểm tra thắng/thua.
@@ -39,6 +39,7 @@ Repo: https://github.com/Teggi2028/car-match-vng · Chơi: https://teggi2028.git
 - Đồ họa 3D, chủ đề xe Việt Nam, không dùng file ảnh, model, font hay âm thanh ngoài. Riêng nhạc nền tạo bằng code nhưng quá chậm để dựng lúc chạy, nên lưu sẵn ra `audio/nhac_nen.wav`.
 - Khử răng cưa chọn trong code (`_tune_quality`): cửa sổ thấp hơn 1600 điểm ảnh thì vẽ 3D lớn hơn tối đa 2 lần rồi thu lại, màn hình lớn thì dùng MSAA 2x.
 - Giao diện kiểu game casual tươi sáng, KHÔNG dùng phong cách Giấy & Mực. Tên game trong màn hình: "GỠ KẸT XE".
+- Vào màn 1 từ menu thì hiện bảng "Cách chơi" (2 khung chuyển động: chạm xe chạy vào bãi; 3 xe cùng loại biến mất). Chơi lại không hiện.
 - Sao mỗi màn tính theo số chỗ bãi trống ít nhất trong màn (≥3 trống: 3 sao, 2: 2 sao, còn lại 1). Mọi màn đều chọn được từ menu, không khoá.
 - Chữ màu -> xe: R cứu hỏa, B CSGT, Y cứu thương, P xe tay ga, O xe côn tay, G xe số. Màu khác dùng xe số sơn màu đó. Không ghi tên hãng xe trong game.
 - Xuất bản web (Godot web export, tắt thread) lên GitHub Pages hoặc itch.io. Cấu hình ở `export_presets.cfg` (preset "Web", ra `build/web/`, có kèm `levels/*.json`).

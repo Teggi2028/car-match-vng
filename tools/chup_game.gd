@@ -1,7 +1,7 @@
 # Chụp ảnh màn chơi để kiểm tra đồ họa (cần màn hình).
 #   godot --path . --script tools/chup_game.gd -- <số_màn> <file.png> [số_lần_chạm] [giây_chờ]
 # số_màn = 0: chụp menu. số_lần_chạm: chạm thử vài xe chạy ra được rồi chụp giữa lúc xe đang chạy;
-# -1: chơi theo lời giải tới khi thắng; -2: chạm bừa tới khi thua (chụp bảng kết quả).
+# -1: chơi theo lời giải tới khi thắng; -2: chạm bừa tới khi thua (chụp bảng kết quả); -3: chụp bảng hướng dẫn màn 1.
 extends SceneTree
 
 
@@ -16,7 +16,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	if level > 0:
-		main.load_level(level)
+		main.load_level(level, taps == -3)  # -3: chụp bảng hướng dẫn màn 1
 	for i in 10:
 		await process_frame
 	if taps == -1:

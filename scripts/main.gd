@@ -11,6 +11,7 @@ const SFX := preload("res://scripts/ui/sfx.gd")
 const Progress := preload("res://scripts/ui/progress.gd")
 const CLOUDS := preload("res://scripts/ui/clouds.gd")
 const MUSIC := preload("res://scripts/ui/music.gd")
+const TUTORIAL := preload("res://scripts/ui/tutorial_anim.gd")
 const GAME_TITLE := "GỠ KẸT XE"
 
 # Màu cảnh 3D
@@ -141,7 +142,8 @@ func _center_column() -> void:
 
 # ---------- Nạp màn ----------
 
-func load_level(number: int) -> void:
+## intro: mở từ menu thì màn 1 hiện bảng hướng dẫn trước khi chơi.
+func load_level(number: int, intro := false) -> void:
 	_hide_overlay()
 	_hide_menu()
 	busy = false
@@ -160,6 +162,8 @@ func load_level(number: int) -> void:
 	max_fill = 0
 	_build_level()
 	_update_hud()
+	if intro and number == 1:
+		_show_tutorial()
 
 
 # ---------- Dựng cảnh ----------
@@ -789,6 +793,44 @@ func _show_result(won: bool, title: String, message: String, stars: int, has_nex
 		_confetti()
 
 
+## Bảng cách chơi: hai khung chuyển động lặp lại, đánh số 1 và 2.
+func _show_tutorial() -> void:
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 26)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(row)
+	for i in 2:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 10)
+		row.add_child(col)
+		var frame := PanelContainer.new()
+		var fs := UI.style(UI.THE_NHAT, 22, 6, UI.VIEN_THE, 0)
+		frame.add_theme_stylebox_override("panel", fs)
+		frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		col.add_child(frame)
+		var anim: Control = TUTORIAL.new()
+		anim.kind = i + 1
+		anim.custom_minimum_size = Vector2(270, 250)
+		frame.add_child(anim)
+		var badge := UI.label(str(i + 1), 30, Color.WHITE, 8, UI.XANH_DAM)
+		badge.position = Vector2(12, 6)
+		anim.add_child(badge)  # anim không phải container nên giữ đúng vị trí góc trên trái
+		var cap := UI.label("Chạm xe có đường ra" if i == 0 else "Đủ 3 xe cùng loại\nlà dọn được", 26, UI.CHU)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.custom_minimum_size.y = 72
+		col.add_child(cap)
+	var note := UI.label("Bãi đầy mà chưa ghép được là thua", 24, UI.CHU_PHU)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(note)
+	var go := UI.button("VÀO CHƠI", "xanh_la", 40)
+	go.custom_minimum_size = Vector2(0, 112)
+	go.pressed.connect(func(): sfx.play("click"); _hide_overlay())
+	body.add_child(go)
+	_open_card("CÁCH CHƠI", UI.XANH, UI.XANH_DAM, body)
+
+
 ## Lỗi dữ liệu màn: bảng chỉ có nút về menu.
 func _show_message(title: String, message: String) -> void:
 	var body := VBoxContainer.new()
@@ -946,7 +988,7 @@ func show_menu() -> void:
 		next = 1
 	var play := UI.button("CHƠI MÀN %d" % next, "xanh_la", 48)
 	play.custom_minimum_size = Vector2(0, 132)
-	play.pressed.connect(func(): sfx.play("click"); load_level(next))
+	play.pressed.connect(func(): sfx.play("click"); load_level(next, true))
 	col.add_child(play)
 
 	var pick := UI.label("Chọn màn", 34, Color.WHITE, 12, UI.XANH_DAM)
@@ -1012,7 +1054,7 @@ func _level_button(number: int) -> Button:
 		var s := UI.icon("star", Color.WHITE if on else Color(1, 1, 1, 0.35), Color(0, 0, 0, 0.25) if on else Color.TRANSPARENT)
 		s.custom_minimum_size = Vector2(40, 40)
 		row.add_child(s)
-	b.pressed.connect(func(): sfx.play("click"); load_level(number))
+	b.pressed.connect(func(): sfx.play("click"); load_level(number, true))
 	return b
 
 
